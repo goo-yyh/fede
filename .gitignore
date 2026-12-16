@@ -1,0 +1,11 @@
+node_modules/
+target/
+dist/
+.astro/
+.vercel/
+.env*
+!.env.example
+output/
+.DS_Store
+*.log
+.chat/

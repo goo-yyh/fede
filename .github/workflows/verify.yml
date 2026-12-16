@@ -1,0 +1,51 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Verification is read-only. Delivery has its own main-only entry point.
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ASTRO_TELEMETRY_DISABLED: "1"
+      FEBE_BROWSER: chromium
+      FEBE_NATIVE_SANDBOX: bubblewrap
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.x
+          package-manager-cache: false
+      - name: Prepare toolchains
+        run: |
+          rustup toolchain install 1.96.0 --profile minimal --component rustfmt,clippy
+          echo "RUSTUP_TOOLCHAIN=1.96.0" >> "$GITHUB_ENV"
+          npm ci
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends bubblewrap
+      - name: Check Rust engine
+        run: |
+          cargo fmt --all --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked --all-targets
+      - name: Test integration and cleanup
+        run: npm test
+      - name: Run both published and reference lessons
+        run: npm run verify -- --strict content .agents/skills/fede-daily/references/examples
+      - name: Check static pages
+        run: |
+          npm run check
+          npm run build
+          npm run check-site
+      - name: Remove local build outputs
+        if: always()
+        run: rm -rf -- dist .astro target

@@ -1,0 +1,39 @@
+---
+const paths = {
+  arrow: 'M4 12h16m-6-6 6 6-6 6',
+  diagonal: 'M5 19 19 5M6 5h13v13',
+  back: 'M20 12H4m6 6-6-6 6-6',
+  rss: 'M4 4a16 16 0 0 1 16 16M4 10a10 10 0 0 1 10 10M6 19a1 1 0 1 1-2 0 1 1 0 0 1 2 0',
+  play: 'm6 4 13 8-13 8z',
+  copy: 'M9 9h11v12H9zM4 15H3V3h11v2',
+  close: 'M5 5l14 14M5 19 19 5',
+  clock: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18M12 7v5l3 2',
+  code: 'm8 7-5 5 5 5M16 7l5 5-5 5m-3-13-2 16',
+  globe: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 0q8 10 0 20-8-10 0-20M2 12h20',
+  calendar: 'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16',
+  folder: 'M2 5h8l2 3h10v12H2z',
+  check: 'm4 13 5 5L20 6',
+  expand: 'M15 4h5v5m-16 6v5h5M20 4l-6 6M4 20l6-6',
+  down: 'm6 9 6 6 6-6',
+  server: 'M3 4h18v6H3zm0 10h18v6H3zM7 7h1m-1 10h1',
+};
+interface Props {
+  name: keyof typeof paths;
+  size?: number;
+}
+const { name, size = 16 } = Astro.props;
+---
+
+<svg
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.75"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+>
+  <path d={paths[name]} />
+</svg>

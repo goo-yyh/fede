@@ -1,0 +1,22 @@
+---
+---
+
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <title>fede.day</title>
+    <meta name="robots" content="noindex" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      let lang = 'zh';
+      try {
+        if (localStorage.getItem('fede.language') === 'en') lang = 'en';
+      } catch {}
+      location.replace('/' + lang + '/' + location.search + location.hash);
+    </script>
+  </head>
+  <body>
+    <a href="/zh/">中文</a> · <a href="/en/">English</a>
+  </body>
+</html>

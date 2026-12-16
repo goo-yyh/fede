@@ -1,0 +1,4 @@
+interface:
+  display_name: "fede.day 每日选题"
+  short_description: "为 fede.day 生成并复验独立的前端和 Rust 后端双语技术文章"
+  default_prompt: "使用 $fede-daily 生成今天的两篇双语内容并从成稿重新复验。"

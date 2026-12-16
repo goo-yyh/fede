@@ -1,0 +1,93 @@
+---
+import Layout from '../../../components/Layout.astro';
+import Icon from '../../../components/Icon.astro';
+import {
+  langs,
+  entries,
+  type Lang,
+  archivePages,
+  pageSize,
+  archiveUrl,
+  url,
+  trackName,
+} from '../../../lib/content';
+export function getStaticPaths() {
+  return langs.flatMap((lang) =>
+    Array.from({ length: archivePages }, (_, index) => ({
+      params: { lang, page: index === 0 ? undefined : String(index + 1) },
+    })),
+  );
+}
+const l = Astro.params.lang as Lang,
+  zh = l === 'zh',
+  page = Number(Astro.params.page ?? 1);
+const tags = Array.from(new Set(entries.flatMap((e) => e.tags))).sort();
+const title = (zh ? '文章归档' : 'Archive') + (page > 1 ? ' · ' + page : '');
+---
+
+<Layout
+  lang={l}
+  title={title}
+  archive
+  description={
+    zh
+      ? '按日期、方向和技术标签查找前端、Rust 后端技术文章与实现代码。'
+      : 'Browse frontend and Rust implementation notes by date, track and technology.'
+  }
+>
+  <div class="page-title">
+    <div>
+      <h1>{title}</h1>
+      <p>{zh ? `共 ${entries.length} 篇精读` : `${entries.length} articles`}</p>
+    </div>
+  </div>
+  <form id="filters" hidden>
+    <div class="filters">
+      {['all', 'fe', 'be'].map((t, i) => (
+        <button type="button" data-track={t} aria-pressed={i === 0}>
+          {(zh ? ['全部', '前端', '后端'] : ['All', 'Frontend', 'Backend'])[i]}
+        </button>
+      ))}
+    </div>
+    <select name="tag" aria-label={zh ? '技术标签' : 'Technology'}>
+      <option value="">{zh ? '全部技术' : 'All topics'}</option>
+      {tags.map((tag) => (
+        <option>{tag}</option>
+      ))}
+    </select>
+  </form>
+  <div id="archive">
+    {entries.slice((page - 1) * pageSize, page * pageSize).map((e) => (
+      <a class:list={['row', e.track]} href={url(e, l)}>
+        <time>{e.date}</time>
+        <strong>{trackName(e, l)}</strong>
+        <span>{e[l].title}</span>
+        <Icon name="arrow" />
+      </a>
+    ))}
+  </div>
+  <nav class="pages" aria-label={zh ? '翻页' : 'Pagination'}>
+    {page > 1 && <a href={archiveUrl(l, page - 1)}>{zh ? '上一页' : 'Previous'}</a>}
+    {page < archivePages && <a href={archiveUrl(l, page + 1)}>{zh ? '下一页' : 'Next'}</a>}
+  </nav>
+  <script
+    type="application/json"
+    id="archive-data"
+    set:html={JSON.stringify({
+      rows: entries.map((e) => ({
+        date: e.date,
+        title: e[l].title,
+        tags: e.tags,
+        track: e.track,
+        label: trackName(e, l),
+        href: url(e, l),
+      })),
+      pageSize,
+      page,
+      l,
+    }).replaceAll('<', '\\u003c')}
+  />
+  <script>
+    import '../../../lib/archive';
+  </script>
+</Layout>

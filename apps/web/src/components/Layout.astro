@@ -1,0 +1,181 @@
+---
+import Icon from './Icon.astro';
+import { base, absolute, type Lang, type Entry, localSummary } from '../lib/content';
+
+import '../styles/base.css';
+interface Props {
+  lang: Lang;
+  title: string;
+  description?: string;
+  article?: Entry;
+  archive?: boolean;
+  noindex?: boolean;
+}
+const {
+  lang: l,
+  title,
+  description = localSummary(Astro.props.lang),
+  article,
+  archive = false,
+  noindex = false,
+} = Astro.props;
+const zh = l === 'zh',
+  path = Astro.url.pathname,
+  switchPath = path.replace(/^\/(zh|en)\//, zh ? '/en/' : '/zh/');
+const canonical = absolute(path),
+  name = `${title} · fede.day`;
+const org = { '@type': 'Organization', name: 'fede.day', url: base };
+const locale = zh ? 'zh-Hans' : 'en';
+const markup = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'WebSite', name: 'fede.day', url: base, inLanguage: ['zh-Hans', 'en'] },
+    {
+      '@type': article ? 'TechArticle' : 'CollectionPage',
+      url: canonical,
+      inLanguage: locale,
+      name: title,
+      description,
+      ...(article
+        ? {
+            headline: title,
+            mainEntityOfPage: canonical,
+            author: org,
+            publisher: org,
+            datePublished: article.date,
+            keywords: article.tags,
+            citation: article.sources.map((s) => s.url),
+            timeRequired: 'PT15M',
+            image: base + '/social.png',
+          }
+        : {}),
+    },
+    ...(article
+      ? [
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              {
+                '@type': 'ListItem',
+                position: 1,
+                name: zh ? '今日' : 'Today',
+                item: base + '/' + l + '/',
+              },
+              { '@type': 'ListItem', position: 2, name: title, item: canonical },
+            ],
+          },
+        ]
+      : []),
+  ],
+};
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{name}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#fcfcfa" />
+    <link rel="alternate" type="application/rss+xml" title="fede.day" href={`/${l}/feed.xml`} />
+    {noindex ? (
+      <meta name="robots" content="noindex" />
+    ) : (
+      <>
+        <link rel="canonical" href={canonical} />
+        {['zh-Hans', 'en', 'x-default'].map((loc) => (
+          <link
+            rel="alternate"
+            hreflang={loc}
+            href={absolute(path.replace(/^\/(zh|en)\//, loc === 'en' ? '/en/' : '/zh/'))}
+          />
+        ))}
+        <meta property="og:type" content={article ? 'article' : 'website'} />
+        <meta property="og:url" content={canonical} />
+        <meta property="og:title" content={name} />
+        <meta property="og:description" content={description} />
+        <meta property="og:site_name" content="fede.day" />
+        <meta property="og:locale" content={zh ? 'zh_CN' : 'en_US'} />
+        <meta property="og:image" content={base + '/social.png'} />
+        <meta property="og:image:alt" content="fede.day — Frontend & Rust" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <script
+          type="application/ld+json"
+          set:html={JSON.stringify(markup).replaceAll('<', '\\u003c')}
+        />
+      </>
+    )}
+  </head>
+  <body>
+    <a href="#main" class="skip">
+      {zh ? '跳至正文' : 'Skip to content'}
+    </a>
+    <header class="mast">
+      <div class="navwrap">
+        <a href={`/${l}/`} class="brand" aria-label="fede.day">
+          <img src="/mark.svg" alt="" width="29" height="29" />
+          fede<span>.day</span>
+        </a>
+        <nav aria-label={zh ? '主导航' : 'Navigation'}>
+          <a href={`/${l}/`} aria-current={!article && !archive && !noindex ? 'page' : undefined}>
+            {zh ? '今日' : 'Today'}
+          </a>
+          <a href={`/${l}/archive/`} aria-current={archive ? 'page' : undefined}>
+            {zh ? '归档' : 'Archive'}
+          </a>
+        </nav>
+        <div class="utilities">
+          {!noindex && (
+            <a id="locale" href={switchPath} lang={zh ? 'en' : 'zh-Hans'}>
+              <Icon name="globe" size={17} />
+              {zh ? 'EN' : '中文'}
+            </a>
+          )}
+          <a class="rss" href={`/${l}/feed.xml`} aria-label="RSS" title="RSS">
+            <Icon name="rss" size={17} />
+          </a>
+        </div>
+      </div>
+    </header>
+    <main id="main" class:list={[{ wide: article }]}>
+      <slot />
+    </main>
+    <footer>
+      <div>
+        <span>© {new Date().getFullYear()} fede.day</span>
+        <a href={`/${l}/feed.xml`}>
+          <Icon name="rss" size={14} />
+          RSS
+        </a>
+      </div>
+    </footer>
+    <script>
+      const alt = document.querySelector<HTMLAnchorElement>('#locale');
+      alt?.addEventListener('click', () => {
+        try {
+          localStorage.setItem('fede.language', alt.pathname.slice(1, 3));
+        } catch {}
+        alt.search = location.search;
+        alt.hash = location.hash;
+      });
+      if (location.hostname === 'fede.day') {
+        import('@vercel/analytics')
+          .then(({ inject }) =>
+            inject({
+              mode: 'production',
+              beforeSend(event) {
+                const url = new URL(event.url);
+                url.search = '';
+                url.hash = '';
+                event.url = url.href;
+                return event;
+              },
+            }),
+          )
+          .catch(() => {});
+      }
+    </script>
+  </body>
+</html>

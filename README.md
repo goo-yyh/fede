@@ -1,0 +1,36 @@
+# fede.day
+
+[中文阅读](https://fede.day/zh/) · [English](https://fede.day/en/) · [项目设计](specs/0001_febe.day_项目开发设计方案.md) · [创作与补跑](editorial/daily.md)
+
+每天两篇独立的技术精读。中英文共享同一份分文件实现。网页只负责阅读和可选的浏览器预览，Rust CLI 从成稿还原并验证示例。部署为静态站，无需数据库。
+
+## 本地开发
+
+使用 Node 24、npm、rustup 管理的 Rust 1.96.0，安装 Clippy 和 rustfmt。默认调用本机 Chrome。可在 macOS 或 Linux 开发。Linux 可安装 bubblewrap 并设置 `FEBE_NATIVE_SANDBOX=bubblewrap` 隔离原生程序，CI 使用这一配置。只执行可信且经过审阅的代码。
+
+```sh
+npm ci
+rustup toolchain install 1.96.0 --profile minimal --component clippy,rustfmt
+export RUSTUP_TOOLCHAIN=1.96.0
+npm run dev
+```
+
+无本机 Chrome 时，运行 `npx playwright install chromium` 并设置 `FEBE_BROWSER=chromium`。修改 Markdown 后若开发服务器仍显示旧内容，重启开发服务器。正式构建总是重新解析。直接访问 `/zh/` 或 `/en/` 选择语言，根地址记住主动选择。
+
+## 常用入口
+
+| 操作 | 命令 |
+|---|---|
+| 预览当天缺失方向、检索范围 | `npm run daily -- --plan` |
+| 生成并验证缺失方向，保留待审文稿 | `npm run daily`，需要可用的 Codex CLI 登录和联网检索 |
+| 导入外部文稿 | `npm run daily -- --from <草稿目录> --date YYYY-MM-DD` |
+| 从单篇或整个日期还原与验证 | `npm run verify -- --strict content/YYYY-MM-DD` |
+| 运行临时站点验收，结束后删除 | `npm run check-site` |
+| 生成可部署静态站 | `npm run build:vercel`，输出到 `dist/` |
+| 检查线上版本和真实页面 | `npm run check-site -- --live` |
+
+站点代码在 `apps/web/src`，离线工具在 `crates/febe`。出题技能 [`$fede-daily`](.agents/skills/fede-daily/SKILL.md) 提供四篇示例。定时入口与编辑审核分离，日常生产不会自行提交或推送。部署和维护见 [AGENTS.md](AGENTS.md)。
+
+## 运行边界
+
+前端预览只使用文章声明的文件及按需加载的共享库。React 使用 React 18 全局运行库，Vue 使用 Vue 3 runtime 和渲染函数。编译型模板、依赖服务端的功能或未注册的工具链须先增加对应的验证环境。Rust 示例当前限定标准库，原生行为在真实工具链中测试。站点没有接收不受信任的在线执行请求的接口。
