@@ -157,8 +157,10 @@ const markup = {
         try {
           localStorage.setItem('fede.language', alt.pathname.slice(1, 3));
         } catch {}
-        alt.search = location.search;
-        alt.hash = location.hash;
+        if (!document.getElementById('reader-config')) {
+          alt.search = location.search;
+          alt.hash = location.hash;
+        }
       });
       if (location.hostname === 'fede.day') {
         import('@vercel/analytics')

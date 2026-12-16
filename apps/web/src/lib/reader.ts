@@ -17,6 +17,7 @@ const opener = document.querySelector<HTMLAnchorElement>('.open-files')!;
 const grid = document.querySelector<HTMLElement>('.reading-grid')!;
 let active = files[0],
   range: number[] = [],
+  returnY = 0,
   lastTrigger: HTMLElement | undefined;
 let frame: HTMLIFrameElement | undefined,
   session = '',
@@ -41,8 +42,14 @@ function open(trigger: HTMLElement) {
   lastTrigger = trigger;
   const near = trigger.closest('.excerpt');
   if (near) near.after(pane);
-  else grid.prepend(pane);
+  else {
+    returnY = window.scrollY;
+    const chapter = currentChapter();
+    if (chapter) chapter.prepend(pane);
+    else grid.prepend(pane);
+  }
   pane.classList.add('expanded');
+  select(active.dataset.file!, range, false);
   pane.scrollIntoView({ block: 'start' });
   get('exit').focus({ preventScroll: true });
 }
@@ -52,7 +59,8 @@ function close() {
   placeholder.after(pane);
   if (mobile.matches && lastTrigger) {
     lastTrigger.focus({ preventScroll: true });
-    lastTrigger.scrollIntoView({ block: 'center' });
+    if (lastTrigger === opener) window.scrollTo(0, returnY);
+    else lastTrigger.scrollIntoView({ block: 'center' });
   }
   lastTrigger = undefined;
 }
@@ -86,12 +94,12 @@ function select(path: string, lines: number[] = [], save = true) {
 }
 const params = new URLSearchParams(location.search);
 const target = files.find((f) => f.dataset.file === params.get('file'))?.dataset.file;
+document.documentElement.classList.add('interactive');
 select(
   target || config.initial,
   target ? (params.get('lines') || '').split('-').map(Number) : config.first,
   false,
 );
-document.documentElement.classList.add('interactive');
 picker.onchange = () => select(picker.value);
 opener.onclick = (ev) => {
   ev.preventDefault();
@@ -135,17 +143,26 @@ get('copy').onclick = async () => {
     );
   }
 };
+function currentChapter() {
+  return Array.from(document.querySelectorAll<HTMLElement>('section[data-chapter]'))
+    .filter((s) => s.getBoundingClientRect().top < 155)
+    .at(-1);
+}
 const langLink = get<HTMLAnchorElement>('locale');
 langLink.addEventListener(
   'click',
   () => {
-    const chapters = Array.from(document.querySelectorAll('section[data-chapter]')).filter(
-      (s) => s.getBoundingClientRect().top < 155,
-    );
-    const id = chapters.at(-1)?.id ?? '';
-    history.replaceState(null, '', location.pathname + location.search + (id ? '#' + id : ''));
-    langLink.hash = id;
-    langLink.search = location.search;
+    const url = new URL(location.href);
+    const expanded = pane.classList.contains('expanded');
+    const chapter = expanded ? pane.closest('section[data-chapter]') : currentChapter();
+    url.hash = chapter?.id ?? '';
+    if (expanded) {
+      url.searchParams.set('file', active.dataset.file!);
+      if (range.length) url.searchParams.set('lines', range.join('-'));
+      url.searchParams.set('view', 'code');
+    }
+    langLink.hash = url.hash;
+    langLink.search = url.search;
   },
   { capture: true },
 );
@@ -234,7 +251,23 @@ if (run) {
     pane.append(note);
   }
 }
-if (location.hash.startsWith('#file-')) {
+if (params.get('view') === 'code') {
+  const url = new URL(location.href);
+  url.searchParams.delete('view');
+  history.replaceState(null, '', url);
+  if (target && mobile.matches) {
+    const chapter = document.getElementById(location.hash.slice(1));
+    const matches = Array.from(chapter?.querySelectorAll<HTMLElement>('.jump') ?? []);
+    const trigger = matches.find(
+      (a) => a.dataset.path === target && Number(a.dataset.from) === range[0],
+    );
+    window.addEventListener(
+      'load',
+      () => requestAnimationFrame(() => open(trigger ?? matches[0] ?? opener)),
+      { once: true },
+    );
+  }
+} else if (location.hash.startsWith('#file-')) {
   const file = document.getElementById(location.hash.slice(1));
   if (file?.dataset.file) {
     open(opener);

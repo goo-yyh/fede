@@ -21,6 +21,6 @@
 
 - 首日之后，处理新一期时默认只生成并验证，发布需具备明确授权。按日期补齐两篇，人工确认技术解释与版本。变更只提交与任务相关的文件。
 - 唯一生产入口为 GitHub `main` 的 Vercel 集成。不要同时执行 CLI 生产部署，不为测试分支创建部署。文档和技能单独变更由忽略脚本跳过。GitHub Actions 仅执行只读验证。
-- 在干净且已提交的 main 上，`npm run release` 只复验，`npm run release -- --push` 复验后推送并等待同一 SHA 上线，`--resume` 恢复核验而不重复推送。仅有文档变动时正常推送即可，无需等待站点版本切换。核实 GitHub Actions、线上 `/version.json`、实际域名和正式页面。
+- 在干净且已提交的 main 上，`npm run release` 只复验，`npm run release -- --push` 复验后推送并等待同一 SHA 上线，`--resume` 恢复核验而不重复推送。仅有文档等忽略范围内的变动时可沿用线上祖先提交，需用同一份 Vercel 忽略规则核对差异，并比对题目摘要。核实 GitHub Actions、线上 `/version.json`、实际域名和正式页面。
 - canonical 使用 https://fede.day 的带尾斜杠目录地址，双语互链并带 x-default。同步核对 sitemap、RSS、robots、llms、JSON-LD、404、Web Analytics、IndexNow 公开验证文件。不得上传站长平台凭据或私有日志。
 - `npm run indexnow -- --dry-run` 预检。从站点地图与本次发布版本确认一致后，按需 `npm run indexnow -- --submit --date YYYY-MM-DD`。首次或全量同步可在 release 加 `--indexnow`。接口受理与实际收录分别汇报。校验生产访问时避免制造大量分析事件。

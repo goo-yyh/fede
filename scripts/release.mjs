@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { deployed } from './deployed.mjs';
 const { values } = parseArgs({
   options: { push: { type: 'boolean' }, resume: { type: 'boolean' }, indexnow: { type: 'boolean' } },
 });
@@ -46,7 +47,7 @@ try {
           cache: 'no-store',
           signal: AbortSignal.timeout(8000),
         });
-        if (res.ok && (await res.json()).sha === current) {
+        if (res.ok && deployed((await res.json()).sha, current)) {
           ready = true;
           break;
         }

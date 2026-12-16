@@ -1,4 +1,6 @@
 import { assertPreview } from './assert-preview.mjs';
+import { deployed } from './deployed.mjs';
+import { createHash } from 'node:crypto';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -36,14 +38,15 @@ function serve(req, res) {
     res.writeHead(404).end('Not found');
   }
 }
-const parse = () =>
-  JSON.parse(
-    execFileSync(
-      'cargo',
-      ['run', '-q', '--locked', '-p', 'febe', '--', 'export', '--strict', 'content'],
-      { maxBuffer: 128 * 1024 * 1024 },
-    ),
+function parse(version) {
+  const input = execFileSync(
+    'cargo',
+    ['run', '-q', '--locked', '-p', 'febe', '--', 'export', '--strict', 'content'],
+    { maxBuffer: 128 * 1024 * 1024 },
   );
+  assert.equal(createHash('sha256').update(input).digest('hex'), version.content, 'Content mismatch');
+  return JSON.parse(input);
+}
 const noOverflow = async (page) =>
   assert.ok(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
@@ -78,13 +81,11 @@ try {
     return r.text();
   };
   const version = JSON.parse(await get('/version.json'));
-  if (live)
-    assert.equal(
-      version.sha,
-      execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
-      'Stale deployment',
-    );
-  const lessons = parse();
+  if (live) {
+    const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    assert.ok(deployed(version.sha, head), 'Stale deployment: ' + version.sha);
+  }
+  const lessons = parse(version);
   const sitemap = readSitemap(await get('/sitemap.xml'));
   assert.equal(sitemap.length, 2 * (lessons.length + 1 + Math.max(1, Math.ceil(lessons.length / 20))));
   const llms = await get('/llms-full.txt');
@@ -103,6 +104,40 @@ try {
   const page = await browser.newPage({ viewport: { width: 1350, height: 810 } });
   page.setDefaultTimeout(7000);
   const errors = [];
+  // Exercise the copy button without changing the developer's system clipboard.
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text) => {
+          window.copiedSource = text;
+        },
+      },
+    }),
+  );
+  async function checkCopy(lesson) {
+    const file = await page.locator('.file:visible').getAttribute('data-file');
+    await page.evaluate(() => {
+      window.copiedSource = null;
+    });
+    await page.click('#copy');
+    assert.equal(
+      await page.evaluate(() => window.copiedSource),
+      lesson.files.find((f) => f.path === file).content,
+    );
+  }
+  async function checkLine() {
+    assert.ok(
+      await page
+        .locator('.file:visible .hot')
+        .first()
+        .evaluate((row) => {
+          const pre = row.closest('pre').getBoundingClientRect();
+          const box = row.getBoundingClientRect();
+          return box.top >= pre.top - 1 && box.bottom <= pre.bottom + 1;
+        }),
+      'First highlighted line must be within the code viewport',
+    );
+  }
   page.on('pageerror', (e) => errors.push(e.message));
   if (live)
     await page.route('**/_vercel/insights/**', (r) =>
@@ -152,14 +187,29 @@ try {
       );
       await page.locator('.file-link').last().click();
       assert.equal(await page.locator('.file:visible').count(), 1);
+      await checkCopy(lesson);
       const link = page.locator('.jump').last();
       await link.click();
       const src = await link.getAttribute('data-path');
       assert.equal(await page.locator('.file:visible').getAttribute('data-file'), src);
       assert.ok((await page.locator('.file:visible .hot').count()) > 0);
+      const chapter = await link.evaluate((el) => {
+        const section = el.closest('[data-chapter]');
+        section.scrollIntoView();
+        return section.id;
+      });
+      const lines = new URL(page.url()).searchParams.get('lines');
+      assert.ok((await page.locator('#locale').boundingBox()).y >= 0);
       await page.getByRole('link', { name: lang === 'zh' ? 'EN' : '中文', exact: true }).click();
       await page.locator('html.interactive').waitFor({ state: 'attached' });
+      assert.equal(new URL(page.url()).hash, '#' + chapter);
+      assert.equal(new URL(page.url()).searchParams.get('lines'), lines);
+      await page.waitForFunction(() => {
+        const y = document.querySelector(':target')?.getBoundingClientRect().top;
+        return y >= 63 && y < innerHeight;
+      });
       assert.equal(await page.locator('.file:visible').getAttribute('data-file'), src);
+      await checkLine();
       if (lesson.mode === 'browser') await runChecks(page, lesson);
       else {
         assert.equal(await page.locator('#run').count(), 0);
@@ -169,6 +219,15 @@ try {
       await noOverflow(page);
       await page.locator('.jump').first().click();
       await page.locator('.expanded').waitFor();
+      const selected = await page.inputValue('#file-picker');
+      const highlighted = await page.locator('.file:visible .hot').allTextContents();
+      assert.ok(highlighted.length);
+      await page.click('#locale');
+      await page.locator('.expanded').waitFor();
+      assert.equal(await page.inputValue('#file-picker'), selected);
+      assert.deepEqual(await page.locator('.file:visible .hot').allTextContents(), highlighted);
+      await checkLine();
+      await checkCopy(lesson);
       await noOverflow(page);
       if (lesson.mode === 'browser') await runChecks(page, lesson);
       await page.click('#exit');
