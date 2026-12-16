@@ -1,3 +1,4 @@
+import { assertPreview } from './assert-preview.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -54,23 +55,7 @@ async function runChecks(page, lesson) {
   await page.click('#run');
   const sandbox = page.frameLocator('#stage iframe');
   assert.equal(await page.locator('#stage iframe').getAttribute('sandbox'), 'allow-scripts');
-  for (const c of lesson.checks) {
-    const target = sandbox.locator(c.selector);
-    if (c.click) await target.click();
-    else if (c.text) await target.filter({ hasText: c.text }).first().waitFor({ state: 'attached' });
-    else {
-      const limit = Date.now() + 12000;
-      while ((await target.count()) !== c.count && Date.now() < limit)
-        await page.evaluate(() => new Promise(requestAnimationFrame));
-      if ((await target.count()) !== c.count)
-        console.log(
-          'observed',
-          await sandbox.locator('body').innerText({ timeout: 1500 }),
-          await page.locator('iframe').boundingBox(),
-        );
-      assert.equal(await target.count(), c.count, c.selector);
-    }
-  }
+  await assertPreview(sandbox, lesson.checks);
   await page.click('#restart');
   await sandbox.locator('body').waitFor({ state: 'attached' });
   await page.click('#stop');
@@ -154,14 +139,12 @@ try {
       await noOverflow(page);
       assert.equal(await page.locator('h1').innerText(), lesson[lang].title);
       assert.ok(llms.includes(lesson[lang].title));
-      const rendered = await page
-        .locator('.file')
-        .evaluateAll((els) =>
-          els.map((el) => ({
-            path: el.dataset.file,
-            content: [...el.querySelectorAll('.line')].map((line) => line.textContent).join('\n') + '\n',
-          })),
-        );
+      const rendered = await page.locator('.file').evaluateAll((els) =>
+        els.map((el) => ({
+          path: el.dataset.file,
+          content: [...el.querySelectorAll('.line')].map((line) => line.textContent).join('\n') + '\n',
+        })),
+      );
       assert.deepEqual(
         rendered,
         lesson.files.map(({ path, content }) => ({ path, content })),

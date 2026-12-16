@@ -1,3 +1,4 @@
+import { assertPreview } from './assert-preview.mjs';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { buildPreview } from '../packages/preview.mjs';
@@ -42,27 +43,7 @@ try {
   );
   await page.waitForFunction(() => window.preview.ready, null, { timeout: 5000 });
   const frame = page.frameLocator('iframe');
-  for (const [index, { selector, click, text, count }] of checks.entries()) {
-    const locator = frame.locator(selector);
-    const deadline = Date.now() + 5000;
-    if (click) {
-      await locator.click({ timeout: 5000 });
-      continue;
-    }
-    for (;;) {
-      const matched =
-        count !== undefined
-          ? (await locator.count()) === count
-          : (await locator.filter({ visible: true }).allTextContents()).some((value) =>
-              value.includes(text),
-            );
-      if (matched) break;
-      if (Date.now() >= deadline) {
-        throw new Error(`check ${index + 1} failed: ${selector} (${count ?? text})`);
-      }
-      await new Promise((done) => setTimeout(done, 40));
-    }
-  }
+  await assertPreview(frame, checks);
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
   );

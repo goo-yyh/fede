@@ -78,6 +78,10 @@
       "click": true
     },
     {
+      "selector": "#state",
+      "text": "readyState    4"
+    },
+    {
       "selector": "#badge .active:visible",
       "count": 1
     },
