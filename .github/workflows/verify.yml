@@ -5,63 +5,37 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Verification is read-only. Delivery has its own main-only entry point.
 permissions:
   contents: read
 
 jobs:
-  linux-engine:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - name: Verify Linux parser, leases and production export
-        run: |
-          rustup toolchain install 1.96.0 --profile minimal --component clippy
-          export RUSTUP_TOOLCHAIN=1.96.0
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked --all-targets
-          cargo run --locked -q -p febe -- export --strict content > /dev/null
-
   verify:
-    # Match the author's sandboxed environment. Hosted Ubuntu currently
-    # rejects the loopback setup of an unprivileged bubblewrap network.
-    runs-on: macos-26
-    timeout-minutes: 30
-    env:
-      ASTRO_TELEMETRY_DISABLED: "1"
-      FEBE_BROWSER: chromium
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24.x
-          package-manager-cache: false
-      - name: Prepare toolchains
+      - name: Prepare pinned tools and locked dependencies
         run: |
-          rustup toolchain install 1.96.0 --profile minimal --component rustfmt,clippy
-          echo "RUSTUP_TOOLCHAIN=1.96.0" >> "$GITHUB_ENV"
-          npm ci
-          npx playwright install chromium
-      - name: Check Rust engine
+          git archive HEAD .github/verify.Dockerfile Cargo.toml Cargo.lock crates package.json package-lock.json .npmrc |
+            docker build -t fede-check -f .github/verify.Dockerfile -
+      - name: Verify in an offline disposable container
+        # No runner mount, credentials, deployment capability or external network.
         run: |
-          cargo fmt --all --check
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked --all-targets
-      - name: Test integration and cleanup
-        run: npm test
-      - name: Run both published and reference lessons
-        run: npm run verify -- --strict content .agents/skills/fede-daily/references/examples
-      - name: Check static pages
-        run: |
-          npm run check
-          npm run build
-          npm run check-site
-      - name: Remove local build outputs
+          git archive HEAD | docker run --rm --init -i --network none --cap-drop ALL \
+            --security-opt no-new-privileges --shm-size 512m --pids-limit 512 \
+            fede-check bash -euc '
+              tar -x
+              cargo fmt --all --check
+              cargo clippy --locked --all-targets -- -D warnings
+              cargo test --locked --all-targets
+              npm test
+              npm run verify -- --strict content .agents/skills/fede-daily/references/examples
+              npm run check
+              npm run build
+              npm run check-site
+            '
+      - name: Discard the local toolchain image
         if: always()
-        run: |
-          node -e "for (const name of ['dist','.astro','target']) require('node:fs').rmSync(name,{recursive:true,force:true})"
+        run: if docker image inspect fede-check >/dev/null 2>&1; then docker image rm fede-check; fi
