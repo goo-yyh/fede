@@ -6,7 +6,7 @@
 
 ## 本地开发
 
-使用 Node 24、npm、rustup 管理的 Rust 1.96.0，安装 Clippy 和 rustfmt。默认调用本机 Chrome。可在 macOS 或 Linux 开发。Linux 可安装 bubblewrap 并设置 `FEBE_NATIVE_SANDBOX=bubblewrap` 隔离原生程序，CI 使用这一配置。只执行可信且经过审阅的代码。
+使用 Node 24、npm、rustup 管理的 Rust 1.96.0，安装 Clippy 和 rustfmt。默认调用本机 Chrome。可在 macOS 或 Linux 开发。Linux 可安装 bubblewrap 并设置 `FEBE_NATIVE_SANDBOX=bubblewrap` 隔离原生程序。CI 在 Linux 校验工具和发布输入，在 macOS 沙箱内运行示例、双语站点与清理测试。只执行可信且经过审阅的代码。
 
 ```sh
 npm ci

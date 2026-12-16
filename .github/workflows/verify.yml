@@ -10,13 +10,29 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  linux-engine:
     runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify Linux parser, leases and production export
+        run: |
+          rustup toolchain install 1.96.0 --profile minimal --component clippy
+          export RUSTUP_TOOLCHAIN=1.96.0
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked --all-targets
+          cargo run --locked -q -p febe -- export --strict content > /dev/null
+
+  verify:
+    # Match the author's sandboxed environment. Hosted Ubuntu currently
+    # rejects the loopback setup of an unprivileged bubblewrap network.
+    runs-on: macos-15
     timeout-minutes: 30
     env:
       ASTRO_TELEMETRY_DISABLED: "1"
       FEBE_BROWSER: chromium
-      FEBE_NATIVE_SANDBOX: bubblewrap
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,8 +46,7 @@ jobs:
           rustup toolchain install 1.96.0 --profile minimal --component rustfmt,clippy
           echo "RUSTUP_TOOLCHAIN=1.96.0" >> "$GITHUB_ENV"
           npm ci
-          npx playwright install --with-deps chromium
-          sudo apt-get install -y --no-install-recommends bubblewrap
+          npx playwright install chromium
       - name: Check Rust engine
         run: |
           cargo fmt --all --check
@@ -48,4 +63,5 @@ jobs:
           npm run check-site
       - name: Remove local build outputs
         if: always()
-        run: rm -rf -- dist .astro target
+        run: |
+          node -e "for (const name of ['dist','.astro','target']) require('node:fs').rmSync(name,{recursive:true,force:true})"
