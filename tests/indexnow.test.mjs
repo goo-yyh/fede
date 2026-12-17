@@ -9,7 +9,7 @@ import { changedDates, notify, readSitemap, selectPages } from '../scripts/index
 const origin = 'https://fede.day';
 const editions = ['2026-01-02', '2026-01-01'];
 const pages = ['zh', 'en'].flatMap((lang) =>
-  ['', 'archive/', ...editions.flatMap((date) => [date + '/fe/', date + '/be/'])].map(
+  ['', 'archive/', 'archive/2/', ...editions.flatMap((date) => [date + '/fe/', date + '/be/'])].map(
     (path) => `${origin}/${lang}/${path}`,
   ),
 );
@@ -17,7 +17,7 @@ function xml(urls) {
   return `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => '<url><loc>' + u + '</loc></url>').join('')}</urlset>`;
 }
 
-test('sitemap input is unique, canonical and scoped to article, list and home URLs', () => {
+test('sitemap input is unique, canonical and scoped to article, edition and home URLs', () => {
   assert.deepEqual(readSitemap(xml([...pages, origin + '/zh/archive/10/'])), [
     ...pages,
     origin + '/zh/archive/10/',
@@ -82,7 +82,7 @@ test('post requires the live key and exact live sitemap, and handles HTTP 202 wi
   };
   assert.deepEqual(await notify(pages, [], fetcher), []);
   assert.equal(requests.length, 0);
-  assert.deepEqual(await notify(pages, [editions[0]], fetcher), [{ status: 202, count: 8, offset: 0 }]);
+  assert.deepEqual(await notify(pages, [editions[0]], fetcher), [{ status: 202, count: 10, offset: 0 }]);
   assert.equal(requests.length, 3);
 });
 
@@ -132,7 +132,7 @@ test('generated endpoints agree on bilingual canonical URLs, escape XML and omit
       record('2026-01-03', 'fe'),
       record('2999-01-01', 'fe'),
       record('2999-01-01', 'be'),
-      ...editions.flatMap((date) => ['fe', 'be'].map((track) => record(date, track))),
+      ...editions.flatMap((date) => ['be', 'fe'].map((track) => record(date, track))),
     ]),
   );
   const run = `
@@ -141,16 +141,22 @@ test('generated endpoints agree on bilingual canonical URLs, escape XML and omit
  import { GET as robots } from './apps/web/src/pages/robots.txt.ts';
  import { GET as llms } from './apps/web/src/pages/llms.txt.ts';
  import { GET as full } from './apps/web/src/pages/llms-full.txt.ts';
+ import { editions } from './apps/web/src/lib/content.ts';
  const feeds=await Promise.all(getStaticPaths().map(item=>rss(item).text()));
  const data=await Promise.all([sitemap(),robots(),llms(),full()].map(response=>response.text()));
- console.log(JSON.stringify([...data,...feeds]));
+ const pairs=editions.map(pair=>pair.map(({date,track})=>date+'/'+track));
+ console.log(JSON.stringify([...data,...feeds,pairs]));
  `;
   const raw = execFileSync(
     process.execPath,
     ['--experimental-strip-types', '--input-type=module', '--eval', run],
     { env: { ...process.env, FEDE_INPUT: input }, encoding: 'utf8' },
   );
-  const [sitemap, robots, short, full, zh, en] = JSON.parse(raw);
+  const [sitemap, robots, short, full, zh, en, pairs] = JSON.parse(raw);
+  assert.deepEqual(
+    pairs,
+    editions.map((date) => [date + '/fe', date + '/be']),
+  );
   assert.deepEqual(readSitemap(sitemap), pages);
   assert.equal(sitemap.match(/hreflang="zh-Hans"/g)?.length, pages.length);
   assert.equal(sitemap.match(/hreflang="en"/g)?.length, pages.length);

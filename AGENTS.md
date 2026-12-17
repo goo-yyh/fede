@@ -15,6 +15,8 @@
 
 站点采用 Astro 静态构建，Rust 离线解析，无应用数据库。清晰的中英文排版、稳定滚动和正文优先。切换语言保留段落与文件。手机单栏，至少检查 375px。默认 SSR 输出可索引 HTML、完整代码和实测说明。仅可运行且能力满足时提供运行操作。
 
+首页和归档直接显示当期两道完整题目，不做文章卡片或标题列表。桌面左前端、右后端，各自滚动、查看源码及结果。点任一栏的收起按钮，让另一栏用满可用宽度。恢复双栏时保留两侧各自的阅读位置、文件和行号。手机用方向切换。站点导航默认收在顶边，悬停、触控和键盘均可唤出。归档按日期和技术筛选，一页一期。题目标题保留独立阅读页链接。
+
 按修改范围运行 `npm run check`、`npm test`、`cargo test --locked`、`cargo fmt --all --check`、`cargo clippy --locked --all-targets -- -D warnings`。内容验证用 `npm run verify -- --strict content`。改动通用运行器时一并验证 `.agents/skills/fede-daily/references/examples`。`npm run check-site` 用临时构建执行桌面、移动端、双语、预览、元数据和源码比对。检查命令退出状态，不能只看输出最后一行。
 
 ## 发布与线上核验

@@ -1,16 +1,9 @@
 ---
 import Layout from '../../../components/Layout.astro';
 import Icon from '../../../components/Icon.astro';
-import {
-  langs,
-  entries,
-  type Lang,
-  archivePages,
-  pageSize,
-  archiveUrl,
-  url,
-  trackName,
-} from '../../../lib/content';
+import Desk from '../../../components/Desk.astro';
+import { langs, editions, type Lang, archivePages, archiveUrl } from '../../../lib/content';
+
 export function getStaticPaths() {
   return langs.flatMap((lang) =>
     Array.from({ length: archivePages }, (_, index) => ({
@@ -18,76 +11,152 @@ export function getStaticPaths() {
     })),
   );
 }
+
 const l = Astro.params.lang as Lang,
   zh = l === 'zh',
   page = Number(Astro.params.page ?? 1);
-const tags = Array.from(new Set(entries.flatMap((e) => e.tags))).sort();
-const title = (zh ? '文章归档' : 'Archive') + (page > 1 ? ' · ' + page : '');
+const pair = editions[page - 1] ?? [];
+const title = [zh ? '按日期阅读' : 'Browse by date', pair[0]?.date].filter(Boolean).join(' · ');
 ---
 
 <Layout
   lang={l}
   title={title}
   archive
+  desk
   description={
     zh
-      ? '按日期、方向和技术标签查找前端、Rust 后端技术文章与实现代码。'
-      : 'Browse frontend and Rust implementation notes by date, track and technology.'
+      ? '按日期和技术标签切换每日题目，并排阅读前端与 Rust 后端的思路、代码和验证结果。'
+      : 'Choose an edition or topic and read frontend and Rust problems, code and verified results side by side.'
   }
 >
-  <div class="page-title">
-    <div>
-      <h1>{title}</h1>
-      <p>{zh ? `共 ${entries.length} 篇精读` : `${entries.length} articles`}</p>
-    </div>
-  </div>
-  <form id="filters" hidden>
-    <div class="filters">
-      {['all', 'fe', 'be'].map((t, i) => (
-        <button type="button" data-track={t} aria-pressed={i === 0}>
-          {(zh ? ['全部', '前端', '后端'] : ['All', 'Frontend', 'Backend'])[i]}
-        </button>
-      ))}
-    </div>
-    <select name="tag" aria-label={zh ? '技术标签' : 'Technology'}>
-      <option value="">{zh ? '全部技术' : 'All topics'}</option>
-      {tags.map((tag) => (
-        <option>{tag}</option>
-      ))}
-    </select>
-  </form>
-  <div id="archive">
-    {entries.slice((page - 1) * pageSize, page * pageSize).map((e) => (
-      <a class:list={['row', e.track]} href={url(e, l)}>
-        <time>{e.date}</time>
-        <strong>{trackName(e, l)}</strong>
-        <span>{e[l].title}</span>
-        <Icon name="arrow" />
-      </a>
-    ))}
-  </div>
-  <nav class="pages" aria-label={zh ? '翻页' : 'Pagination'}>
-    {page > 1 && <a href={archiveUrl(l, page - 1)}>{zh ? '上一页' : 'Previous'}</a>}
-    {page < archivePages && <a href={archiveUrl(l, page + 1)}>{zh ? '下一页' : 'Next'}</a>}
-  </nav>
-  <script
-    type="application/json"
-    id="archive-data"
-    set:html={JSON.stringify({
-      rows: entries.map((e) => ({
-        date: e.date,
-        title: e[l].title,
-        tags: e.tags,
-        track: e.track,
-        label: trackName(e, l),
-        href: url(e, l),
-      })),
-      pageSize,
-      page,
-      l,
-    }).replaceAll('<', '\\u003c')}
-  />
+  <Desk lang={l} pair={pair}>
+    {pair.length > 0 && (
+      <nav id="date-picker" class="date-picker" aria-label={zh ? '选择日期和技术' : 'Date and topic'}>
+        <a
+          class="older"
+          aria-label={zh ? '上一期' : 'Previous edition'}
+          href={page < archivePages ? archiveUrl(l, page + 1) : undefined}
+          aria-disabled={page === archivePages}
+        >
+          <Icon name="down" size={17} />
+        </a>
+        <label>
+          <Icon name="calendar" size={15} />
+          <select name="date" aria-label={zh ? '日期' : 'Date'} disabled>
+            {editions.map(([fe, be], i) => (
+              <option
+                value={fe.date}
+                selected={page === i + 1}
+                data-url={archiveUrl(l, i + 1)}
+                data-fe={JSON.stringify(fe.tags)}
+                data-be={JSON.stringify(be.tags)}
+              >
+                {fe.date}
+              </option>
+            ))}
+          </select>
+        </label>
+        <a
+          class="newer"
+          aria-label={zh ? '下一期' : 'Next edition'}
+          href={page > 1 ? archiveUrl(l, page - 1) : undefined}
+          aria-disabled={page === 1}
+        >
+          <Icon name="down" size={17} />
+        </a>
+        <label class="topics" hidden>
+          <select name="tag" aria-label={zh ? '技术标签' : 'Topic'}>
+            <option value="">{zh ? '全部技术' : 'All topics'}</option>
+          </select>
+        </label>
+      </nav>
+    )}
+  </Desk>
   <script>
     import '../../../lib/archive';
   </script>
 </Layout>
+
+<style>
+  .date-picker {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 48px;
+    padding: 8px 8px 0;
+    font-size: 13px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--line);
+  }
+  a,
+  label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    height: 36px;
+  }
+  a {
+    width: 36px;
+    flex-shrink: 0;
+    border-radius: 6px;
+  }
+  a[href]:hover {
+    background: #eeede9;
+  }
+  a:not([href]) {
+    opacity: 0.3;
+    pointer-events: none;
+  }
+  .older :global(svg) {
+    transform: rotate(90deg);
+  }
+  .newer :global(svg) {
+    transform: rotate(-90deg);
+  }
+  label {
+    gap: 6px;
+  }
+  select {
+    height: 100%;
+    max-width: 100%;
+    padding: 0;
+    color: var(--ink);
+    text-overflow: ellipsis;
+  }
+  select[name='date'] {
+    font: 13px var(--mono);
+    flex-shrink: 0;
+  }
+  select:enabled:hover {
+    color: var(--accent);
+  }
+  select:disabled {
+    appearance: none;
+    opacity: 1;
+    -webkit-text-fill-color: currentColor;
+    cursor: default;
+  }
+  .topics {
+    max-width: min(34vw, 170px);
+  }
+  .topics::before {
+    content: '';
+    height: 14px;
+    border-left: 1px solid var(--line);
+    margin: 0 8px;
+  }
+  @media (max-width: 400px) {
+    a {
+      width: 32px;
+    }
+    .topics::before {
+      margin: 0 3px;
+    }
+    select[name='date'] {
+      font-size: 12px;
+    }
+  }
+</style>

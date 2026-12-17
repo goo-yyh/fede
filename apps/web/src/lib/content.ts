@@ -53,14 +53,14 @@ function load() {
     dates.set(entry.date, daily);
   }
   const days = [...dates].sort(([a], [b]) => b.localeCompare(a));
-  return days.flatMap(([, items]) =>
-    items.length === 2 ? items.sort((a, b) => b.track.localeCompare(a.track)) : [],
-  );
+  return days
+    .filter(([, items]) => items.length === 2)
+    .map(([, items]) => items.sort((a, b) => b.track.localeCompare(a.track)));
 }
-export const entries = load();
-export const latest = entries.slice(0, 2);
-export const pageSize = 20;
-export const archivePages = Math.max(1, Math.ceil(entries.length / pageSize));
+export const editions = load();
+export const entries = editions.flat();
+export const latest = editions[0] ?? [];
+export const archivePages = Math.max(1, editions.length);
 export const archiveUrl = (l: Lang, i: number) => `/${l}/archive/${i === 1 ? '' : i + '/'}`;
 export const urls = langs.flatMap((l) => [
   '/' + l + '/',

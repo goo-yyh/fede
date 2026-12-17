@@ -87,7 +87,7 @@ try {
   }
   const lessons = parse(version);
   const sitemap = readSitemap(await get('/sitemap.xml'));
-  assert.equal(sitemap.length, 2 * (lessons.length + 1 + Math.max(1, Math.ceil(lessons.length / 20))));
+  assert.equal(sitemap.length, 2 * (lessons.length + 1 + Math.max(1, lessons.length / 2)));
   const llms = await get('/llms-full.txt');
   for (const file of [
     '/zh/feed.xml',
@@ -154,19 +154,94 @@ try {
     const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
     assert(graph['@graph'].some((x) => x.url === full));
   }
+  async function revealNav() {
+    await page.mouse.move(105, 3);
+    await page.waitForFunction(
+      () =>
+        document.querySelector('#mast-toggle').ariaExpanded === 'true' &&
+        document.querySelector('.mast').getBoundingClientRect().top >= -1,
+    );
+  }
   const primary = lessons.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 2);
   for (const lang of ['zh', 'en']) {
     await page.goto(origin + '/' + lang + '/');
     await noOverflow(page);
-    assert.equal(await page.locator('.feature').count(), 2);
+    await page.locator('html.interactive').waitFor({ state: 'attached' });
+    const fe = page.locator('#panel-fe'),
+      be = page.locator('#panel-be');
+    assert.equal(await page.locator('[data-panel]:visible').count(), 2);
+    assert.ok((await fe.boundingBox()).x < (await be.boundingBox()).x);
+    assert.ok((await page.locator('.mast').boundingBox()).y < -30);
+    assert.ok(
+      await page.evaluate(() => {
+        const ids = Array.from(document.querySelectorAll('[id]'), (e) => e.id);
+        return new Set(ids).size === ids.length;
+      }),
+      'Duplicate ID across readers',
+    );
+    for (const lesson of primary) {
+      const column = page.locator('#panel-' + lesson.track);
+      assert.equal(await column.locator('.question h2').textContent(), lesson[lang].title);
+      assert.ok(await column.locator('.prose p').count());
+      assert.equal(await column.locator('.file').count(), lesson.files.length);
+    }
+    await fe.locator('.story').evaluate((el) => (el.scrollTop = 400));
+    assert.equal(await be.locator('.story').evaluate((el) => el.scrollTop), 0);
+    await fe.locator('.jump').first().click();
+    await checkLine();
+    const selectedFile = await page.inputValue('#fe-file-picker');
+    await be.locator('.collapse').click();
+    assert.equal(await be.isVisible(), false);
+    assert.ok((await fe.boundingBox()).width >= page.viewportSize().width - 1);
+    assert.equal(await page.inputValue('#fe-file-picker'), selectedFile);
+    await fe.locator('.restore').click();
+    await fe.locator('.code-toggle').click();
+    const top = await fe.locator('.story').evaluate((el) => el.scrollTop);
+    await fe.locator('.collapse').click();
+    assert.equal(await fe.isVisible(), false);
+    await be.locator('.code-toggle').click();
+    await be.locator('.file-link').last().click();
+    assert.equal(await page.inputValue('#fe-file-picker'), selectedFile);
+    await be.locator('.restore').click();
+    assert.ok(
+      Math.abs((await fe.locator('.story').evaluate((el) => el.scrollTop)) - top) <= 2,
+      'Restore scroll position',
+    );
+    await be.locator('.code-toggle').click();
+    await revealNav();
+    await page.mouse.move(150, 220);
+    await page.waitForFunction(
+      () => document.querySelector('.mast').getBoundingClientRect().bottom <= 1,
+    );
+    await revealNav();
     await page.click('nav a[href*="archive"]');
-    await page.locator('#filters').waitFor();
-    await page.locator('[data-track=be]').click();
-    assert.ok(await page.locator('.row.be').count());
-    assert.equal(await page.locator('.row.fe').count(), 0);
+    await page.locator('#date-picker').waitFor();
+    assert.equal(await page.inputValue('#date-picker select[name=date]'), primary[0].date);
+    assert.equal(await page.locator('[data-panel]:visible').count(), 2);
+    await fe.locator('.collapse').click();
     await page.reload();
-    await page.locator('#filters').waitFor();
-    assert.equal(await page.locator('.row.fe').count(), 0);
+    await be.locator('.restore').waitFor();
+    assert.equal(await fe.isVisible(), false);
+    await be.locator('.restore').click();
+    await page.setViewportSize({ width: 375, height: 790 });
+    await be.locator('.switcher').waitFor();
+    await be.locator('[data-show=fe]').click();
+    await noOverflow(page);
+    await fe.locator('[data-show=be]').click();
+    await be.locator('.code-toggle').click();
+    await be.locator('.chooser select').waitFor();
+    await be.locator('[data-show=fe]').click();
+    const front = primary.find((e) => e.track === 'fe');
+    if (front.mode === 'browser') {
+      await fe.locator('.preview').click();
+      await fe.locator('iframe').waitFor();
+      assert.ok((await fe.locator('iframe').boundingBox()).height > 100);
+      await assertPreview(page.frameLocator('#fe-stage iframe'), front.checks);
+      await fe.locator('[data-show=be]').click();
+      assert.equal(await page.locator('iframe').count(), 0);
+    }
+    await noOverflow(page);
+    await page.setViewportSize({ width: 1350, height: 810 });
     for (const lesson of primary) {
       const path = '/' + lang + '/' + lesson.date + '/' + lesson.track + '/';
       await page.goto(origin + path);
@@ -199,7 +274,7 @@ try {
         return section.id;
       });
       const lines = new URL(page.url()).searchParams.get('lines');
-      assert.ok((await page.locator('#locale').boundingBox()).y >= 0);
+      await revealNav();
       await page.getByRole('link', { name: lang === 'zh' ? 'EN' : '中文', exact: true }).click();
       await page.locator('html.interactive').waitFor({ state: 'attached' });
       assert.equal(new URL(page.url()).hash, '#' + chapter);
@@ -222,6 +297,7 @@ try {
       const selected = await page.inputValue('#file-picker');
       const highlighted = await page.locator('.file:visible .hot').allTextContents();
       assert.ok(highlighted.length);
+      await page.click('#mast-toggle');
       await page.click('#locale');
       await page.locator('.expanded').waitFor();
       assert.equal(await page.inputValue('#file-picker'), selected);

@@ -1,77 +1,72 @@
-interface Row {
-  date: string;
-  track: string;
-  href: string;
-  title: string;
-  label: string;
-  tags: string[];
-}
-const { page, pageSize, rows, l }: { page: number; pageSize: number; rows: Row[]; l: string } =
-  JSON.parse(document.querySelector('#archive-data')!.textContent!);
-const zh = l === 'zh',
-  form = document.querySelector<HTMLFormElement>('#filters')!,
-  select = form.querySelector('select')!;
-const buttons = Array.from(form.querySelectorAll('button')),
-  archive = document.querySelector('#archive')!,
-  nav = document.querySelector('.pages')!;
-const search = new URLSearchParams(location.search);
-let track = search.get('track') ?? 'all';
-if (!['fe', 'be'].includes(track)) track = 'all';
-select.value = search.get('tag') ?? '';
-if (!select.value) select.value = '';
-function change() {
-  const params = new URLSearchParams();
-  if (track !== 'all') params.set('track', track);
-  if (select.value) params.set('tag', select.value);
-  const query = params.size ? '?' + params.toString() : '';
-  const results = rows.filter(
-    (e) => (track === 'all' || e.track === track) && (!select.value || e.tags.includes(select.value)),
-  );
-  const current = Math.min(page, Math.ceil(results.length / pageSize) || 1);
-  const path = (p: number) => `/${l}/archive/${p > 1 ? p + '/' : ''}${query}`;
-  if (page !== current) {
-    location.replace(path(current));
-    return;
+// Date options are rendered statically so the arrow links still work without scripts.
+function setup(picker: HTMLElement) {
+  const date = picker.querySelector<HTMLSelectElement>('select[name=date]')!;
+  const tag = picker.querySelector<HTMLSelectElement>('select[name=tag]')!;
+  const all = tag.options[0];
+  const days = Array.from(date.options, (option) => ({
+    option,
+    path: option.dataset.url!,
+    fe: JSON.parse(option.dataset.fe!) as string[],
+    be: JSON.parse(option.dataset.be!) as string[],
+  }));
+  const current = days.find((day) => day.option.defaultSelected)!;
+  const older = picker.querySelector<HTMLAnchorElement>('.older')!;
+  const newer = picker.querySelector<HTMLAnchorElement>('.newer')!;
+
+  function href(day: (typeof days)[number]) {
+    const track = new URLSearchParams(location.search).get('track');
+    const params = new URLSearchParams();
+    if (track === 'fe' || track === 'be') params.set('track', track);
+    if (tag.value) params.set('tag', tag.value);
+    return day.path + (params.size ? '?' + params : '');
   }
-  history.replaceState(null, '', path(current));
-  buttons.forEach((button) =>
-    button.setAttribute('aria-pressed', String(button.dataset.track === track)),
-  );
-  archive.replaceChildren();
-  for (const e of results.slice((page - 1) * pageSize, page * pageSize)) {
-    const a = document.createElement('a');
-    a.className = 'row ' + e.track;
-    a.href = e.href;
-    for (const [tag, value] of [
-      ['time', e.date],
-      ['strong', e.label],
-      ['span', e.title],
-      ['i', '→'],
-    ]) {
-      const el = document.createElement(tag);
-      el.textContent = value;
-      a.append(el);
+
+  function update(selected: string, mode: 'restore' | 'track' | 'tag') {
+    const search = new URL(location.href);
+    const track = search.searchParams.get('track');
+    const topics = (day: (typeof days)[number]) =>
+      track === 'fe' || track === 'be' ? day[track] : [...day.fe, ...day.be];
+    const values = [...new Set(days.flatMap(topics))].sort();
+    tag.replaceChildren(all, ...values.map((name) => new Option(name, name)));
+    // Focusing a panel must not take the reader to a different edition.
+    const valid = mode === 'track' ? topics(current) : values;
+    tag.value = valid.includes(selected) ? selected : '';
+    tag.closest('label')!.hidden = !values.length;
+    const matches = days.filter((day) => !tag.value || topics(day).includes(tag.value));
+    const index = matches.indexOf(current);
+    if (index < 0) {
+      const next = href(matches[0]);
+      if (mode === 'restore') location.replace(next);
+      else location.assign(next);
+      return;
     }
-    archive.append(a);
+    date.replaceChildren(...matches.map((day) => day.option));
+    date.disabled = matches.length < 2;
+    date.value = current.option.value;
+    function link(anchor: HTMLAnchorElement, day?: (typeof days)[number]) {
+      if (day) anchor.href = href(day);
+      else anchor.removeAttribute('href');
+      anchor.setAttribute('aria-disabled', String(!day));
+    }
+    link(older, matches[index + 1]);
+    link(newer, matches[index - 1]);
+    if (tag.value) search.searchParams.set('tag', tag.value);
+    else search.searchParams.delete('tag');
+    if (search.href !== location.href) history.replaceState(history.state, '', search);
   }
-  if (!results.length) archive.textContent = zh ? '没有符合条件的文章。' : 'No matching articles.';
-  nav.replaceChildren();
-  for (const p of [current - 1, current + 1]) {
-    if (p < 1 || p > Math.ceil(results.length / pageSize)) continue;
-    const a = document.createElement('a');
-    a.href = path(p);
-    a.textContent = p < current ? (zh ? '上一页' : 'Previous') : zh ? '下一页' : 'Next';
-    nav.append(a);
-  }
+
+  date.onchange = () => {
+    const day = days.find((d) => d.option.value === date.value);
+    if (day && day !== current) location.assign(href(day));
+  };
+  tag.onchange = () => update(tag.value, 'tag');
+  document.addEventListener('fede:track', () => update(tag.value, 'track'));
+  const restore = () => update(new URLSearchParams(location.search).get('tag') ?? '', 'restore');
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) restore();
+  });
+  restore();
 }
-buttons.forEach(
-  (button) =>
-    (button.onclick = () => {
-      track = button.dataset.track!;
-      change();
-    }),
-);
-select.onchange = change;
-form.hidden = false;
-change();
+const picker = document.querySelector<HTMLElement>('#date-picker');
+if (picker) setup(picker);
 export {};

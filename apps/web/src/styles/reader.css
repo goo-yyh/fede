@@ -1,13 +1,3 @@
-/* Keep the language switch reachable at the current chapter. */
-.mast {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  background: var(--paper);
-}
-.mast .navwrap {
-  height: 63px;
-}
 #main,
 .reader [data-chapter],
 .reader .file,
@@ -67,7 +57,7 @@
 .story ol {
   padding-left: 1.6em;
 }
-.story a:not(.jump):not(.paired):not(.file-link) {
+.story :is(.prose, .sources) a {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -180,7 +170,7 @@ th {
 .tools button,
 .environment,
 .file small,
-#demo > div:first-child,
+.demo > div:first-child,
 .open-files {
   display: flex;
   align-items: center;
@@ -261,7 +251,7 @@ th {
 }
 .interactive .workspace {
   position: sticky;
-  top: 80px;
+  top: 22px;
 }
 .tools {
   gap: 8px;
@@ -367,25 +357,25 @@ th {
   margin-left: auto;
 }
 .native,
-#notice {
+.notice {
   color: var(--muted);
   font-size: 12px;
   padding: 0 14px 12px;
 }
-#notice {
+.notice {
   color: var(--accent);
   padding-top: 10px;
 }
-#demo > div:first-child {
+.demo > div:first-child {
   gap: 15px;
   padding: 10px 15px;
   background: #f7f7f4;
   font-size: 13px;
 }
-#demo strong {
+.demo strong {
   margin-right: auto;
 }
-#demo button {
+.demo button {
   color: var(--accent);
 }
 iframe {
@@ -394,7 +384,7 @@ iframe {
   border: 0;
   display: block;
 }
-#exit,
+.exit,
 .open-files,
 .chooser,
 html:not(.interactive) .js-only {
@@ -427,7 +417,7 @@ html:not(.interactive) .js-only {
     top: auto;
     margin: 16px 0 30px;
   }
-  .interactive .workspace:not(.expanded),
+  .interactive main.wide .workspace:not(.expanded),
   .interactive .tree {
     display: none;
   }
@@ -457,7 +447,7 @@ html:not(.interactive) .js-only {
     border-bottom: 1px solid var(--line);
     background: #f6f6f4;
   }
-  .interactive #exit {
+  .interactive .exit {
     display: flex;
     padding: 6px;
   }

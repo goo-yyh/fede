@@ -49,8 +49,9 @@ try {
     ),
     (m) => m[1],
   );
-  const expected = 2 * (1 + Math.max(1, Math.ceil(lessons.filter((e) => e.date <= today).length / 20)));
-  if (release && (urls.length !== expected + 2 * lessons.length || new Set(urls).size !== urls.length))
+  const editions = new Set(lessons.map((entry) => entry.date)).size;
+  const expected = 2 * (1 + editions + lessons.length);
+  if (release && (urls.length !== expected || new Set(urls).size !== urls.length))
     throw Error('Incomplete sitemap');
   for (const path of urls) {
     const page = readFileSync(join(site, path, 'index.html'), 'utf8');

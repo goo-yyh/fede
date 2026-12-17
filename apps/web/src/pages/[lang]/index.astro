@@ -1,64 +1,17 @@
 ---
 import Layout from '../../components/Layout.astro';
-import Icon from '../../components/Icon.astro';
-import Print from '../../components/Print.astro';
-import { langs, type Lang, latest, dateText, url, trackName } from '../../lib/content';
+import Desk from '../../components/Desk.astro';
+import { langs, type Lang, latest } from '../../lib/content';
 export function getStaticPaths() {
   return langs.map((lang) => ({ params: { lang } }));
 }
-const l = Astro.params.lang as Lang,
-  zh = l === 'zh';
+const l = Astro.params.lang as Lang;
 ---
 
 <Layout
   lang={l}
-  title={zh ? '每日技术精读 · 前端与 Rust 后端' : 'Daily reads in frontend engineering and Rust'}
+  title={l === 'zh' ? '每日技术精读 · 前端与 Rust 后端' : 'Daily reads in frontend engineering and Rust'}
+  desk
 >
-  <div class="page-title">
-    <div>
-      <h1>{zh ? '每日精读' : 'Daily reads'}</h1>
-      <p>
-        {zh ? '每天两篇，前端与 Rust 后端各 15 分钟。' : 'Two 15-minute reads on the frontend and Rust.'}
-      </p>
-    </div>
-    {latest[0] && (
-      <time datetime={latest[0].date}>
-        <Icon name="calendar" />
-        {dateText(latest[0].date, l)}
-      </time>
-    )}
-  </div>
-  {!latest.length && <p>{zh ? '首期正在准备中。' : 'The first edition is in preparation.'}</p>}
-  {latest.map((entry) => (
-    <a class:list={['feature', entry.track]} href={url(entry, l)}>
-      <div class="feature-copy">
-        <div class="label">
-          <strong>
-            <Icon name={entry.track === 'fe' ? 'code' : 'server'} size={17} />
-            {trackName(entry, l)}
-          </strong>
-          <span class="rule"></span>
-          <Icon name="clock" size={14} />
-          {zh ? '15 分钟' : '15 min'}
-          <span class="rule"></span>
-          <span class="capability">
-            {entry.tags[0]} ·{' '}
-            {entry.mode === 'browser'
-              ? zh
-                ? '可运行'
-                : 'Runnable'
-              : zh
-                ? '原生实测'
-                : 'Native results'}
-          </span>
-        </div>
-        <h2>{entry[l].title}</h2>
-        <p>{entry[l].summary}</p>
-        <div class="read">
-          {zh ? '阅读全文' : 'Read article'} <Icon name="arrow" size={17} />
-        </div>
-      </div>
-      <Print track={entry.track} />
-    </a>
-  ))}
+  <Desk lang={l} pair={latest} />
 </Layout>

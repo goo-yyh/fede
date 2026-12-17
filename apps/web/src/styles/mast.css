@@ -1,0 +1,69 @@
+header.mast {
+  position: fixed;
+  z-index: 20;
+  inset: 0 0 auto;
+  background: var(--paper);
+  transform: translateY(-100%);
+  transition: transform 180ms ease;
+}
+header.mast:has(#mast-toggle[aria-expanded='true']) {
+  transform: translateY(0);
+  box-shadow: 0 5px 18px #201f1d08;
+}
+.mast .navwrap {
+  height: 62px;
+}
+.desk .navwrap {
+  width: calc(100% - 2 * clamp(24px, 2.5vw, 36px));
+}
+/* Only the top edge and the grip receive pointer events when closed. */
+header.mast::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 11px;
+}
+#mast-toggle {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  width: 60px;
+  height: 16px;
+  border-radius: 0 0 8px 8px;
+  outline-offset: -2px;
+  touch-action: manipulation;
+}
+#mast-toggle::before {
+  content: '';
+  display: block;
+  width: 34px;
+  height: 4px;
+  margin: auto;
+  border-radius: 2px;
+  background: #cfccc5;
+}
+#mast-toggle:is(:hover, :focus-visible)::before {
+  background: var(--accent);
+}
+@media (max-width: 740px) {
+  .desk .navwrap {
+    width: calc(100% - 32px);
+  }
+}
+@media (pointer: coarse) {
+  #mast-toggle {
+    height: 24px;
+  }
+}
+@media (scripting: none) {
+  header.mast {
+    position: static;
+    transform: none;
+  }
+  header.mast::after,
+  #mast-toggle {
+    display: none;
+  }
+}
