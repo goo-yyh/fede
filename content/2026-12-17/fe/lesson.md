@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "fe",
-  "revision": 4,
+  "revision": 5,
   "types": [
     "最新技术",
     "工程实现"
@@ -141,29 +141,29 @@
   "output": "",
   "excerpts": {
     "index.html:2-9": "6eaae1d3b8f692b8",
-    "player.js:17-26": "fc5d6e1f94f935f5",
-    "player.js:43-64": "f377f5fb4a526264",
-    "player.js:7-15": "10b50238a6260453",
-    "state.css:1-23": "21cfd7c7dbb5d90c"
+    "player.js:19-31": "519aee0cfae0ec09",
+    "player.js:49-75": "aea1ed8c4d888d03",
+    "player.js:9-17": "2d445e8dce6dfc79",
+    "state.css:1-22": "b696ba0de4d56aba"
   }
 }
 ---
 
 @@ zh solution
 ### 实现
-{{code:state.css:1-23}}
+{{code:state.css:1-22}}
 {{code:index.html:2-9}}
-{{code:player.js:7-15}}
-{{code:player.js:17-26}}
-{{code:player.js:43-64}}
+{{code:player.js:9-17}}
+{{code:player.js:19-31}}
+{{code:player.js:49-75}}
 
 @@ en solution
 ### Implementation
-{{code:state.css:1-23}}
+{{code:state.css:1-22}}
 {{code:index.html:2-9}}
-{{code:player.js:7-15}}
-{{code:player.js:17-26}}
-{{code:player.js:43-64}}
+{{code:player.js:9-17}}
+{{code:player.js:19-31}}
+{{code:player.js:49-75}}
 
 @@ file index.html html
 <main>
@@ -175,11 +175,13 @@
     <span class="buffering">Buffering · 缓冲中</span>
     <span class="stalled">Stalled · 停滞</span>
   </output>
+
   <div>
     <button id="empty" disabled>Empty · 空源</button>
     <button id="frame" disabled>Frame · 一帧</button>
     <button id="pause" disabled>Pause · 暂停</button>
   </div>
+
   <pre id="state">Media probe unavailable · 当前环境无法运行</pre>
   <small role="status"></small>
 </main>
@@ -193,8 +195,7 @@
   display: inline;
 }
 
-@supports selector(video:playing:buffering:stalled)
-      and selector(video:paused) {
+@supports selector(video:playing:buffering:stalled) and selector(video:paused) {
   video:is(:paused, :playing) + #badge .fallback {
     display: none;
   }
@@ -273,7 +274,7 @@ button:hover {
 }
 
 button:disabled {
-  opacity: .5;
+  opacity: 0.5;
   cursor: default;
 }
 
@@ -289,42 +290,48 @@ small {
 }
 
 @@ file player.js javascript
-const video = document.querySelector("video");
-const state = document.querySelector("#state");
-const warning = document.querySelector("small");
-const flags = [":paused", ":playing", ":buffering", ":stalled"];
-let url, session = 0;
+const video = document.querySelector('video');
+const state = document.querySelector('#state');
+const warning = document.querySelector('small');
+const flags = [':paused', ':playing', ':buffering', ':stalled'];
+
+let url;
+let session = 0;
 
 function inspect() {
-  const matches = flags.filter(s => video.matches(s));
+  const matches = flags.filter((s) => video.matches(s));
   state.textContent = [
-    "paused        " + video.paused,
-    "networkState  " + video.networkState,
-    "readyState    " + video.readyState,
-    "matches       " + matches.join(" ")
-  ].join("\n");
+    'paused        ' + video.paused,
+    'networkState  ' + video.networkState,
+    'readyState    ' + video.readyState,
+    'matches       ' + matches.join(' '),
+  ].join('\n');
 }
 
 function release() {
   ++session;
   video.pause();
-  video.srcObject?.getTracks().forEach(track => track.stop());
+  video.srcObject?.getTracks().forEach((track) => track.stop());
   video.srcObject = null;
-  video.removeAttribute("src");
+  video.removeAttribute('src');
   video.load();
-  if (url) URL.revokeObjectURL(url);
+
+  if (url) {
+    URL.revokeObjectURL(url);
+  }
   url = undefined;
 }
 
 function drawFrame() {
-  const canvas = document.createElement("canvas");
+  const canvas = document.createElement('canvas');
   canvas.width = 400;
   canvas.height = 120;
   video.srcObject = canvas.captureStream(5);
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#142826";
+
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#142826';
   ctx.fillRect(0, 0, 400, 120);
-  ctx.fillStyle = "#8df2c0";
+  ctx.fillStyle = '#8df2c0';
   for (let x = 6; x < 400; x += 8) {
     const h = 38 + 18 * Math.cos(x / 23) + 8 * Math.sin(x / 7);
     ctx.fillRect(x, 120 - h, 4, h);
@@ -333,8 +340,9 @@ function drawFrame() {
 
 function start(withFrame) {
   release();
-  warning.textContent = "";
+  warning.textContent = '';
   const current = session;
+
   if (withFrame) {
     drawFrame();
   } else {
@@ -343,29 +351,54 @@ function start(withFrame) {
     url = URL.createObjectURL(new MediaSource());
     video.src = url;
   }
-  video.play().catch(error => {
+
+  video.play().catch((error) => {
     // [zh] 切换媒体源后，忽略旧请求迟到的错误。
     // [en] Ignore late failures from a previous source.
-    if (session !== current || error.name === "AbortError") return;
+    if (session !== current || error.name === 'AbortError') {
+      return;
+    }
+
     release();
     inspect();
-    warning.textContent = "Play failed · 播放失败 · " + error.name;
+    warning.textContent = 'Play failed · 播放失败 · ' + error.name;
   });
   inspect();
 }
 
-if (CSS.supports("selector(video:playing:buffering:stalled) and selector(video:paused)")
-    && typeof MediaSource === "function") {
-  for (const event of ["loadstart", "emptied", "pause", "playing",
-      "waiting", "canplay", "stalled", "progress", "suspend"]) {
+if (
+  CSS.supports(
+    'selector(video:playing:buffering:stalled) and selector(video:paused)',
+  ) &&
+  typeof MediaSource === 'function'
+) {
+  for (const event of [
+    'loadstart',
+    'emptied',
+    'pause',
+    'playing',
+    'waiting',
+    'canplay',
+    'stalled',
+    'progress',
+    'suspend',
+  ]) {
     video.addEventListener(event, inspect);
   }
-  for (const button of document.querySelectorAll("button")) button.disabled = false;
-  const frame = document.querySelector("#frame");
+
+  for (const button of document.querySelectorAll('button')) {
+    button.disabled = false;
+  }
+
+  const frame = document.querySelector('#frame');
   frame.disabled = !HTMLCanvasElement.prototype.captureStream;
   frame.onclick = () => start(true);
-  document.querySelector("#empty").onclick = () => start(false);
-  document.querySelector("#pause").onclick = () => { video.pause(); inspect(); };
-  window.addEventListener("pagehide", release);
+  document.querySelector('#empty').onclick = () => start(false);
+  document.querySelector('#pause').onclick = () => {
+    video.pause();
+    inspect();
+  };
+
+  window.addEventListener('pagehide', release);
   start(false);
 }

@@ -12,6 +12,7 @@ import { once } from 'node:events';
 import { readSitemap } from './indexnow.mjs';
 import { buildPreview } from '../packages/preview.mjs';
 import { localizedSource } from '../packages/localized-source.mjs';
+import { questionParts } from '../packages/question.mjs';
 
 const live = process.argv.includes('--live');
 const scratch = mkdtempSync(join(tmpdir(), 'fede-ui-'));
@@ -96,19 +97,37 @@ async function checkSource(root, lesson, lang) {
 
 async function checkWorkspace(root, lesson, lang) {
   const heading = root.locator('.question h2');
-  const description = root.locator('.question p');
+  const labels = root.locator('.question dt');
+  const blocks = root.locator('.question dd');
   assert.equal((await heading.textContent()).trim(), lesson[lang].title);
-  assert.equal((await description.textContent()).trim(), lesson[lang].summary);
+  assert.deepEqual(
+    await labels.allTextContents(),
+    lang === 'zh' ? ['描述', '预期效果'] : ['Description', 'Expected outcome'],
+  );
+  const [prompt, ...outcomes] = questionParts(lesson[lang].summary, lang, { legacy: true });
+  assert.equal(await blocks.first().textContent(), prompt);
+  const items = blocks.last().locator('ol > li');
+  assert.deepEqual(await items.allTextContents(), outcomes);
+  assert.ok(await items.first().evaluate((el) => getComputedStyle(el).listStyleType === 'decimal'));
+  for (const item of await items.all()) assert.ok(await item.isVisible());
   assert.equal(
     await root.locator('.question :is(a, button, [role=link]), .prose, .focus, .sources').count(),
     0,
   );
-  assert.ok(await description.isVisible());
-  assert.ok(await description.evaluate((el) => parseFloat(getComputedStyle(el).fontSize) <= 18));
+  for (const i of [0, 1]) {
+    assert.ok(await labels.nth(i).isVisible());
+    assert.ok(await blocks.nth(i).isVisible());
+    assert.ok(await blocks.nth(i).evaluate((el) => parseFloat(getComputedStyle(el).fontSize) <= 18));
+  }
+  const description = await blocks.first().boundingBox();
+  const expected = await blocks.last().boundingBox();
+  assert.ok(expected.y >= description.y + description.height - 1, 'Outcome follows the description');
   const tree = root.locator('.tree');
   assert.ok(await tree.isVisible(), 'Show project files on first render');
-  const text = await description.boundingBox();
-  assert.ok((await tree.boundingBox()).y >= text.y + text.height - 1, 'Files follow the question');
+  assert.ok(
+    (await tree.boundingBox()).y >= expected.y + expected.height - 1,
+    'Files follow the outcome',
+  );
   assert.equal(await root.locator('.file:visible').count(), 1);
   const viewport = await root.locator('.file:visible pre').boundingBox();
   const screen = root.page().viewportSize();
@@ -449,12 +468,17 @@ try {
     }
   }
   await plain.close();
-  if (front.tags.includes('MediaSource')) {
-    await page.addInitScript(() => Object.defineProperty(window, 'MediaSource', { value: undefined }));
+  for (const api of ['MediaSource', 'Temporal']) {
+    if (front.mode !== 'browser' || !front.tags.includes(api)) continue;
+    await page.addInitScript((name) => Object.defineProperty(window, name, { value: undefined }), api);
     await page.goto(origin + '/zh/');
     await ready(page);
     assert.equal(await fe.locator('#fe-run').isVisible(), false);
     assert.ok(await fe.locator('.show-result').isVisible());
+    await fe.locator('.show-result').click();
+    assert.equal(await fe.locator('#fe-output').textContent(), front.zh.result);
+    assert.ok(await fe.locator('#fe-output').isVisible());
+    assert.equal(await fe.locator('iframe').count(), 0);
   }
   if (!live) {
     for (const [runtime, content] of [

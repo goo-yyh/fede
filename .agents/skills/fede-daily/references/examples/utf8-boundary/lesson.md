@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "be",
-  "revision": 3,
+  "revision": 5,
   "types": [
     "工程难题",
     "底层原理"
@@ -37,14 +37,14 @@
   ],
   "zh": {
     "title": "跨块解码 UTF-8 字节流",
-    "summary": "输入按任意字节位置分块，可能把“界”拆开，也可能包含非法字节或未收齐的尾部。用 Rust 实现增量解码器，分块到达时处理数据，在流结束时输出字符串。对同一组 8 字节逐一测试全部 128 种分块方式，输出都应与整段有损解码一致。",
+    "summary": "当“界”的 UTF-8 字节分两次到达时，单独解码每块会把一个完整的字变成多个替换字符。用 Rust 实现增量解码器，逐块接收数据，在流结束时输出字符串。\n\n“界”的字节分两次到达时，仍能解码出完整的“界”。\n样例中的非法字节和未收齐的末尾字符各产生 1 个替换字符。\n对同一组 8 字节的全部 128 种分块方式，输出都与整段有损解码一致。",
     "focus": "区分非法字节与未收齐的尾部。",
     "result": "128 种分块方式均与整段解码一致。",
     "reason": "仅在原生 Rust 工具链中运行。"
   },
   "en": {
     "title": "Decoding UTF-8 across chunk boundaries",
-    "summary": "An input stream can split “界” between chunks, contain invalid bytes or end on an incomplete character. Implement a Rust decoder that processes each chunk as it arrives and returns the text when the stream ends. Test all 128 partitions of the same 8 bytes and require each result to match lossy decoding of the entire buffer.",
+    "summary": "When the UTF-8 bytes of “界” arrive in two chunks, decoding each chunk separately turns a valid character into several replacement characters. Implement a Rust decoder that processes each chunk as it arrives and returns the text when the stream ends.\n\nWhen the bytes of “界” arrive in two chunks, the decoder returns “界” intact.\nThe sample’s invalid byte and truncated final character each produce 1 replacement character.\nAll 128 partitions of the same 8 bytes match lossy decoding of the whole buffer.",
     "focus": "Distinguish invalid bytes from an incomplete suffix.",
     "result": "All 128 partitions match whole-buffer decoding.",
     "reason": "Requires a native Rust toolchain."

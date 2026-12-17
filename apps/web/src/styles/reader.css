@@ -106,12 +106,65 @@ body.desk,
   font-weight: 660;
   letter-spacing: -0.018em;
 }
-.question p {
+.question dl {
   max-width: 68em;
-  margin-top: 6px;
+  margin: 10px 0 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 14px;
   font-size: clamp(14px, 2.35cqi, 15px);
   line-height: 1.65;
   color: #494845;
+}
+.question dl > div {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: baseline;
+}
+.question dt {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+.question dl > div + div dt {
+  color: var(--accent);
+}
+.question dd {
+  margin: 0;
+}
+.question ol {
+  margin: 0;
+  padding-inline-start: 1.55em;
+  line-height: 1.5;
+}
+.question li + li {
+  margin-block-start: 3px;
+}
+.question li::marker {
+  color: var(--accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.question li:lang(zh)::marker {
+  content: counter(list-item) '、';
+}
+@container (max-width: 540px) {
+  .question dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .question dl > div {
+    display: block;
+  }
+  .question dl > div:first-child :is(dt, dd) {
+    display: inline;
+  }
+  .question dt {
+    margin-right: 0.55em;
+  }
+  .question ol {
+    margin-block-start: 3px;
+  }
 }
 .workspace {
   position: relative;
@@ -274,10 +327,18 @@ details:not([open]) summary svg:first-child {
   display: block;
   min-height: 1.84em;
   position: relative;
-  padding-left: 4.1em;
+  --gutter: 4.1em;
+  padding-left: var(--gutter);
   padding-right: 1.25em;
 }
+/* Wrap visually without changing the source, line numbers or clipboard. */
+.wrapped .file .line {
+  --continuation: min(calc(var(--indent) + 2ch), 12ch);
+  padding-left: calc(var(--gutter) + var(--continuation));
+  text-indent: calc(-1 * var(--continuation));
+}
 .line::before {
+  text-indent: 0;
   content: attr(data-n);
   position: absolute;
   left: 0;
@@ -415,7 +476,7 @@ html:not(.interactive) .editor {
     grid-row: 3;
   }
   .file .line {
-    padding-left: 3.4em;
+    --gutter: 3.4em;
   }
   .line::before {
     width: 2.6em;
@@ -428,7 +489,7 @@ html:not(.interactive) .editor {
   .question {
     padding: 8px 14px 11px;
   }
-  .question p {
+  .question dl {
     line-height: 1.55;
   }
   .tree {

@@ -189,6 +189,9 @@ export function workspace(root: HTMLElement) {
   });
   const supported =
     run &&
+    (!config.temporal ||
+      typeof Reflect.get(globalThis, 'Temporal')?.PlainDateTime?.prototype?.toZonedDateTime ===
+        'function') &&
     (!config.media ||
       (typeof MediaSource !== 'undefined' &&
         CSS.supports('selector(video:playing:buffering:stalled) and selector(video:paused)'))) &&

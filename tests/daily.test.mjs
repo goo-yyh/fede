@@ -13,6 +13,7 @@ import {
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { daily } from '../scripts/daily.mjs';
+import { questionParts } from '../packages/question.mjs';
 
 const date = '2026-12-17';
 const dateArgs = ['--date', date];
@@ -39,7 +40,9 @@ function setup(t) {
   mkdirSync(root);
   mkdirSync(temp);
   process.env.TMPDIR = temp;
-  cpSync(join('content', date), drafts, { recursive: true });
+  const examples = '.agents/skills/fede-daily/references/examples';
+  cpSync(join(examples, 'stream-break'), join(drafts, 'fe'), { recursive: true });
+  cpSync(join(examples, 'scatter-write'), join(drafts, 'be'), { recursive: true });
   const run = (...args) => daily([...dateArgs, ...args], { root });
   const clean = () => {
     assert.deepEqual(readdirSync(temp), []);
@@ -48,13 +51,40 @@ function setup(t) {
   return { root, drafts, destination, run, clean };
 }
 
+test('a blank line sets the outcome boundary independently of sentence counts', () => {
+  assert.deepEqual(questionParts('画线。\n\n有交点。出现拱桥。\n端点无桥。\n撤销后复原。', 'zh'), [
+    '画线。',
+    '有交点。出现拱桥。',
+    '端点无桥。',
+    '撤销后复原。',
+  ]);
+  assert.deepEqual(questionParts('Draw a line.\n\nIt crosses once. Undo restores the view.', 'en'), [
+    'Draw a line.',
+    'It crosses once. Undo restores the view.',
+  ]);
+  assert.deepEqual(questionParts('画线。拖动。\r\n\r\n只出现一个交点。', 'zh'), [
+    '画线。拖动。',
+    '只出现一个交点。',
+  ]);
+  assert.deepEqual(
+    questionParts('A value is locked. Release it. Drop succeeds.', 'en', { legacy: true }),
+    ['A value is locked. Release it.', 'Drop succeeds.'],
+  );
+});
+
 test('offline plan has per-track time-bounded queries and rejects invalid identities', async (t) => {
   const { run, root, clean } = setup(t);
   const plan = await run('--plan');
   assert.deepEqual(plan.missing, ['fe', 'be']);
   assert.ok(plan.queries.fe.some((q) => q.includes('web.dev')));
   assert.ok(plan.queries.be.some((q) => q.includes('rust-lang.org')));
-  assert.ok(plan.queries.be.every((q) => q.includes('before:2026-12-18')));
+  for (const track of plan.missing) {
+    const queries = plan.queries[track];
+    assert.ok(queries.some((q) => q.includes('GitHub Trending')));
+    assert.ok(queries.some((q) => q.includes('news.ycombinator.com')));
+    assert.ok(queries.some((q) => q.includes('site:github.com inurl:pull')));
+    assert.ok(queries.every((q) => q.endsWith('after:2026-12-10 before:2026-12-18')));
+  }
   assert.deepEqual((await run('--plan', '--track', 'fe')).missing, ['fe']);
   await assert.rejects(daily(['--plan', '--date', '2026-02-29'], { root }), /date/);
   await assert.rejects(run('--track', '../root', '--plan'), /track/);
@@ -62,12 +92,27 @@ test('offline plan has per-track time-bounded queries and rejects invalid identi
   clean();
 });
 
-test('offline editor double checks the search receipt, repair bound and restricted subprocess', async (t) => {
+test('offline editor checks track references, editorial rules, search, repair and isolation', async (t) => {
   const { root, run, clean } = setup(t);
   const bin = join(root, 'bin');
   mkdirSync(bin);
   const file = '.agents/skills/fede-daily/references/examples/stream-break/lesson.md';
   const lesson = readFileSync(file, 'utf8');
+  const rules = readFileSync('.agents/skills/fede-daily/SKILL.md', 'utf8');
+  const agents = readFileSync('AGENTS.md', 'utf8').replaceAll('\r\n', '\n');
+  const heading = '## 每日选题与出题标准';
+  const start = agents.indexOf(heading);
+  assert.notEqual(start, -1);
+  const standards = agents
+    .slice(start)
+    .split(/\n##\s/)[0]
+    .trim();
+  assert.ok(standards.length > heading.length);
+  const references = {
+    fe: readFileSync('.agents/skills/fede-daily/references/examples/whiteboard-jumps/lesson.md', 'utf8'),
+    be: readFileSync('.agents/skills/fede-daily/references/examples/ci-retry/lesson.md', 'utf8'),
+  };
+  const { queries } = await run('--plan');
   const prose = lesson.replace(/^### .+$/m, '$&\nHere is the detailed explanation.');
   const packedCss = lesson.replace('body {\n  font:', 'body { font:');
   assert.notEqual(packedCss, lesson);
@@ -83,13 +128,20 @@ test('offline editor double checks the search receipt, repair bound and restrict
     `#!/bin/sh\nPATH=${JSON.stringify(previous)}; export PATH\nexec npm "$@"\n`,
     { mode: 0o700 },
   );
-  function install(search, first = badRange, retry = lesson) {
+  function install(search, first = badRange, retry = lesson, track = 'fe') {
     const editor = `#!${process.execPath}
 const fs = require('node:fs');
 const prompt = fs.readFileSync(0,'utf8');
 const args=process.argv.slice(2);
 const allowed = ['--search','--ephemeral','--ignore-user-config','read-only','shell_tool','--output-schema'];
 if (!allowed.every(value=>args.includes(value)) || process.env.FEDE_DUMMY_SECRET ||
+ args[args.indexOf('--sandbox')+1]!=='read-only' ||
+ !['shell_tool','unified_exec'].every(tool=>args[args.indexOf(tool)-1]==='--disable') ||
+ !prompt.includes(${JSON.stringify(standards)}) ||
+ prompt.includes('## 内容与生产') || prompt.includes('## 页面与验收') || prompt.includes('## 发布与线上核验') ||
+ !prompt.includes(${JSON.stringify(references[track])}) ||
+ prompt.includes(${JSON.stringify(references[track === 'fe' ? 'be' : 'fe'])}) ||
+ !prompt.includes(${JSON.stringify(rules)}) || !prompt.includes(${JSON.stringify(queries[track].join('\n'))}) ||
  !prompt.includes('单题文件契约') || !prompt.includes('fede-daily') || !prompt.includes('完整题干') ||
  !prompt.includes('// [zh]') || !prompt.includes('// [en]')) process.exit(12);
 const answer = prompt.includes('上次候选稿') ? ${JSON.stringify(retry)} : ${JSON.stringify(first)};
@@ -102,14 +154,32 @@ console.log(JSON.stringify({type:'item.completed',item:{type:${JSON.stringify(se
   try {
     process.env.PATH = bin;
     process.env.FEDE_DUMMY_SECRET = 'should-not-leak';
-    install(false);
-    await assert.rejects(run('--track', 'fe'), /No completed live web search/);
+    for (const track of ['fe', 'be']) {
+      install(false, lesson, lesson, track);
+      await assert.rejects(run('--track', track), /No completed live web search/);
+      clean();
+    }
+    const undated = lesson.replace('2026-10-02', 'living');
+    const future = lesson.replace('2026-10-02', '2026-12-18');
+    install(true, undated, future);
+    await assert.rejects(run('--track', 'fe'), /Expected dated evidence/);
+    clean();
+    const renamed = references.fe.replace(/"(title|focus)": ".+"/g, '"$1": "Different"');
+    install(true, references.fe, renamed);
+    await assert.rejects(run('--track', 'fe'), /Repeated topic/);
+    clean();
+    const prior = join(root, 'content', '2026-12-16', 'fe');
+    mkdirSync(prior, { recursive: true });
+    writeFileSync(join(prior, 'lesson.md'), lesson.replace(date, '2026-12-16'));
+    install(true, packedCss, packedCss);
+    await assert.rejects(run('--track', 'fe'), /Repeated topic/);
+    rmSync(prior, { recursive: true });
     clean();
     install(true, prose, prose);
     await assert.rejects(run('--track', 'fe'), /one code-only section/);
     clean();
     // Distinct second errors confirm each defect sent the editor through one repair attempt.
-    install(true, packedCss, missingTranslation);
+    install(true, lesson.replace('async function readHead(', 'async function @('), missingTranslation);
     await assert.rejects(run('--track', 'fe'), /localized comments/);
     clean();
     install(true, missingTranslation, shortPrompt);
@@ -118,8 +188,10 @@ console.log(JSON.stringify({type:'item.completed',item:{type:${JSON.stringify(se
     install(true, shortPrompt, missingTranslation);
     await assert.rejects(run('--track', 'fe'), /localized comments/);
     clean();
-    install(true);
+    install(true, badRange, packedCss);
     assert.deepEqual((await run('--track', 'fe')).written, ['fe']);
+    const imported = readFileSync(join(root, 'content', date, 'fe', 'lesson.md'), 'utf8');
+    assert.match(imported, /body \{\n  font:/);
     clean();
   } finally {
     process.env.PATH = previous;
@@ -135,7 +207,17 @@ test('manual imports reject vague prompts and incomplete comment pairs before wr
   const invalid = [
     [withDescription(lesson, 'zh', '处理数据。处理数据。'), /zh\.summary/],
     [withDescription(lesson, 'en', 'Unlock the mutex.'), /en\.summary/],
-    [withDescription(lesson, 'zh', '释放锁。检查析构顺序。来源：https://example.org'), /zh\.summary/],
+    [withDescription(lesson, 'zh', '释放锁。检查析构顺序。'), /zh\.summary/],
+    [withDescription(lesson, 'en', 'Unlock the mutex.\n\nUnlock the mutex.'), /en\.summary/],
+    [withDescription(lesson, 'zh', '写入数据。\n\n先写一部分。重试完成。'), /zh\.summary/],
+    [withDescription(lesson, 'zh', '写入数据。\n\n1、阻塞。\n2、重试。\n3、完成。'), /zh\.summary/],
+    [withDescription(lesson, 'zh', '写入数据。\n\n阻塞。\n重试。\n重试。'), /zh\.summary/],
+    [withDescription(lesson, 'en', 'Send bytes.\n\nPause.\nRetry.'), /en\.summary: match/],
+    [withDescription(lesson, 'zh', '释放锁。\n\n检查析构顺序。\n\n额外段落。'), /zh\.summary/],
+    [
+      withDescription(lesson, 'zh', '写入数据。\n\n阻塞。\n重试。\n来源：https://example.org'),
+      /zh\.summary/,
+    ],
     [lesson.replace(/^ *\/\/ \[zh\] .+$/m, ''), /localized comments/],
   ];
   for (const [draft, reason] of invalid) {

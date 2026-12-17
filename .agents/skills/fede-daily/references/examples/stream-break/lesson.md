@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "fe",
-  "revision": 4,
+  "revision": 7,
   "types": [
     "底层原理",
     "工程实现"
@@ -29,14 +29,14 @@
   ],
   "zh": {
     "title": "让第二个读者接着读取 ReadableStream",
-    "summary": "一个 ReadableStream 依次收到 A、B 两块数据。第一个读者读到 A 就退出异步迭代，要求第二个读者仍能从同一条流读到 B。对照默认行为，分别显示退出后的锁状态、底层取消次数和下一次读取结果。",
+    "summary": "一个 ReadableStream 依次收到 A 和 B，第一个读者读到 A 就退出异步迭代，第二个读者却读不到 B。提供「默认」和「保留」两种模式，对比第二个读者接手同一条流时的状态和读取结果。\n\n两种模式下，第一个读者读到 A 并退出后，锁都已释放。\n点「默认」，取消次数为 1，第二个读者看到流已结束。\n点「保留」，取消次数为 0，第二个读者读到 B。",
     "focus": "读锁释放与底层取消是两个独立信号。",
     "result": "默认退出后流结束，启用 preventCancel 后读到 B。",
     "reason": ""
   },
   "en": {
     "title": "Handing off a ReadableStream to another reader",
-    "summary": "A ReadableStream queues A followed by B. Stop the first reader’s asynchronous loop after A and let a second reader read B from the same stream. Compare this with the default behavior by displaying the lock state, cancellation count and next read for each case.",
+    "summary": "A ReadableStream queues A and B, but when the first reader exits its asynchronous loop after A, the second reader loses B. Add Default and Preserve modes to compare what happens when another reader takes over the same stream.\n\nIn both modes, the lock is released when the first reader exits after A.\nClick Default to see 1 cancellation and an end-of-stream result for the second reader.\nClick Preserve to see 0 cancellations and B for the second reader.",
     "focus": "Track lock release and source cancellation separately.",
     "result": "Default iteration ends the stream. With preventCancel the next reader receives B.",
     "reason": ""
@@ -72,17 +72,17 @@
   ],
   "output": "",
   "excerpts": {
-    "demo.js:16-27": "df5bd7fa8358b430"
+    "demo.js:19-32": "13e94b10e28dc2f4"
   }
 }
 ---
 @@ zh solution
 ### 代码
-{{code:demo.js:16-27}}
+{{code:demo.js:19-32}}
 
 @@ en solution
 ### Code
-{{code:demo.js:16-27}}
+{{code:demo.js:19-32}}
 
 @@ file index.html html
 <button id="normal">Default · 默认</button>
@@ -115,18 +115,21 @@ output {
 }
 
 @@ file demo.js javascript
-const result = document.querySelector("#result");
+const result = document.querySelector('#result');
 let revision = 0;
 
 async function readHead(preventCancel) {
   const current = ++revision;
   let cancelled = 0;
+
   const stream = new ReadableStream({
     start(controller) {
-      controller.enqueue("A");
-      controller.enqueue("B");
+      controller.enqueue('A');
+      controller.enqueue('B');
     },
-    cancel() { cancelled++; }
+    cancel() {
+      cancelled++;
+    },
   });
 
   let head;
@@ -136,19 +139,22 @@ async function readHead(preventCancel) {
     head = chunk;
     break;
   }
+
   const locked = stream.locked;
   const reader = stream.getReader();
+
   try {
     // [zh] 两组都已解锁，实际读取才能确认 B 是否还在。
     // [en] Both runs release the lock. Only a read confirms B.
     const tail = await reader.read();
+
     if (current === revision) {
       result.value = [
-        "head=" + head,
-        "locked=" + locked,
-        "cancelled=" + cancelled,
-        "next=" + (tail.done ? "done" : tail.value)
-      ].join(" / ");
+        'head=' + head,
+        'locked=' + locked,
+        'cancelled=' + cancelled,
+        'next=' + (tail.done ? 'done' : tail.value),
+      ].join(' / ');
     }
   } finally {
     reader.releaseLock();
@@ -156,5 +162,5 @@ async function readHead(preventCancel) {
   }
 }
 
-document.querySelector("#normal").onclick = () => readHead(false);
-document.querySelector("#keep").onclick = () => readHead(true);
+document.querySelector('#normal').onclick = () => readHead(false);
+document.querySelector('#keep').onclick = () => readHead(true);

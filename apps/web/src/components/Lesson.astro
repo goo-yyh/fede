@@ -3,6 +3,7 @@ import Icon from './Icon.astro';
 import PanelBar from './PanelBar.astro';
 import { type Lang, type Entry, trackName } from '../lib/content';
 import { localizedSource } from '../../../../packages/localized-source.mjs';
+import { questionParts } from '../../../../packages/question.mjs';
 import { highlight } from '../lib/render';
 import '../styles/reader.css';
 
@@ -15,6 +16,7 @@ const { lang: l, entry: e, archive = false } = Astro.props;
 const zh = l === 'zh',
   copy = e[l],
   prefix = e.track + '-';
+const [description, ...outcomes] = questionParts(copy.summary, l, { legacy: true });
 const source = e.files.map((file, i) => {
   const cut = file.path.lastIndexOf('/');
   return {
@@ -44,7 +46,22 @@ const wrap = zh ? '自动换行' : 'Wrap lines';
   <PanelBar lang={l} entry={e} archive={archive} />
   <header class="question">
     <h2>{copy.title}</h2>
-    <p>{copy.summary}</p>
+    <dl>
+      <div>
+        <dt>{zh ? '描述' : 'Description'}</dt>
+        <dd>{description}</dd>
+      </div>
+      <div>
+        <dt>{zh ? '预期效果' : 'Expected outcome'}</dt>
+        <dd>
+          <ol>
+            {outcomes.map((outcome) => (
+              <li>{outcome}</li>
+            ))}
+          </ol>
+        </dd>
+      </div>
+    </dl>
   </header>
   <div class="workspace" id={prefix + 'files'}>
     <div class="editor wrapped">
@@ -118,7 +135,7 @@ const wrap = zh ? '自动换行' : 'Wrap lines';
             <pre
               tabindex="0"
               aria-label={file.path}
-            ><code>{file.lines.map((line,index)=><span data-n={index+1} class="line" set:html={line}/>)}</code></pre>
+            ><code>{file.lines.map((line,index)=><span data-n={index+1} class="line" style={`--indent:${line.indent}ch`} set:html={line.html}/>)}</code></pre>
           </section>
         ))}
       </div>
@@ -151,6 +168,7 @@ const wrap = zh ? '自动换行' : 'Wrap lines';
       initial,
       runtime: e.runtime ?? 'dom',
       media: e.tags.includes('MediaSource'),
+      temporal: e.tags.includes('Temporal'),
     }).replaceAll('<', '\\u003c')}
   />
 </article>

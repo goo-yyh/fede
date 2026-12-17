@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "fe",
-  "revision": 4,
+  "revision": 7,
   "types": [
     "最新技术",
     "底层原理"
@@ -44,14 +44,14 @@
   ],
   "zh": {
     "title": "测量缩放前后的元素宽度",
-    "summary": "子元素宽度设为父容器的 50%，再沿水平方向放大 1.5 倍。让按钮在 200px 与 160px 两种父容器宽度之间切换。首次渲染和每次切换后，分别显示子元素的 CSS 计算值、布局宽度和变换后的视觉宽度，保留各自的单位。",
+    "summary": "子元素宽度设为父容器的 50%，水平放大到原来的 1.5 倍后，看起来却比布局占用的空间更宽。用按钮切换父容器宽度，分别显示子元素的 CSS 计算值、布局宽度和视觉宽度。\n\n父容器初始宽度为 200px，依次显示 50%、100px 和 150px。\n点击按钮将父容器缩至 160px，依次显示 50%、80px 和 120px。\n再次点击恢复到 200px，读数回到 50%、100px 和 150px。",
     "focus": "区分布局尺寸与变换后的视觉边界。",
     "result": "父宽从 200px 降到 160px 后，三项读数为 50%、80px 和 120px。",
     "reason": ""
   },
   "en": {
     "title": "Measuring an element before and after scaling",
-    "summary": "Set a child to 50% of its parent’s width and scale it horizontally by 1.5. Add a button to toggle the parent between 200px and 160px. On first render and after each change, show the child’s computed CSS width, layout width and transformed width with their units.",
+    "summary": "A child set to 50% of its parent’s width looks wider than its layout box after horizontal scaling by a factor of 1.5. Add a button to toggle the parent’s width and display the child’s computed CSS width, layout width and visual width.\n\nWith the parent initially 200px wide, show 50%, 100px and 150px in order.\nClick to shrink the parent to 160px and show 50%, 80px and 120px.\nClick again to restore the parent to 200px and the readings to 50%, 100px and 150px.",
     "focus": "Separate layout size from the transformed bounds.",
     "result": "After resizing the parent from 200px to 160px, the readings are 50%, 80px and 120px.",
     "reason": ""
@@ -84,22 +84,24 @@
   "output": "",
   "excerpts": {
     "demo.css:23-38": "403c005e47d31c74",
-    "demo.js:5-14": "fa13bd49b6ba43d0"
+    "demo.js:5-16": "eede44765b5d7e3d"
   }
 }
 ---
 @@ zh solution
 ### 代码
-{{code:demo.js:5-14}}
+{{code:demo.js:5-16}}
 {{code:demo.css:23-38}}
 
 @@ en solution
 ### Code
-{{code:demo.js:5-14}}
+{{code:demo.js:5-16}}
 {{code:demo.css:23-38}}
 
 @@ file index.html html
-<div id="track"><div id="meter"></div></div>
+<div id="track">
+  <div id="meter"></div>
+</div>
 <output id="result" aria-live="polite"></output>
 <button id="resize">Resize · 改变父宽度</button>
 
@@ -144,23 +146,26 @@ output {
 }
 
 @@ file demo.js javascript
-const track = document.querySelector("#track");
-const meter = document.querySelector("#meter");
-const result = document.querySelector("#result");
+const track = document.querySelector('#track');
+const meter = document.querySelector('#meter');
+const result = document.querySelector('#result');
 
 function measure() {
   // [zh] 在这里，Typed OM 保留百分比，布局宽度已解析为像素。
   // [en] Typed OM keeps %. Layout resolves it to pixels.
-  const width = meter.computedStyleMap().get("width");
+  const width = meter.computedStyleMap().get('width');
   const layout = getComputedStyle(meter).width;
+
   // [zh] 只有边界矩形计入 scaleX。
   // [en] Only the bounding rectangle includes scaleX.
   const rect = meter.getBoundingClientRect().width;
-  result.value = [width, layout, rect + "px"].join(" / ");
+
+  result.value = [width, layout, rect + 'px'].join(' / ');
 }
 
-document.querySelector("#resize").onclick = () => {
-  track.classList.toggle("narrow");
+document.querySelector('#resize').onclick = () => {
+  track.classList.toggle('narrow');
 };
+
 const observer = new ResizeObserver(measure);
 observer.observe(track);

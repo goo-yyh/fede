@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "be",
-  "revision": 3,
+  "revision": 5,
   "types": [
     "工程难题",
     "工程实现"
@@ -37,14 +37,14 @@
   ],
   "zh": {
     "title": "分片写入受阻后如何续传",
-    "summary": "用 Rust 实现 send，把报头“3:”和正文“abc”写入同一条连接，分片之间可能夹有空切片。写端接收首批 3 个字节后返回 WouldBlock，调用方稍后会重试。用测试验证重试前只剩“bc”待写，最终恰好写出“3:abc”。",
+    "summary": "连接只写入了部分数据就阻塞，从头重发会让接收方收到重复字节。用 Rust 实现可重试的 send，依次发送报头“3:”、空切片和正文“abc”。\n\n写端接收 3 个字节后返回 WouldBlock，此时只写入了“3:a”。\n重试前，待写数据只剩“bc”。\n重试后，接收方恰好收到“3:abc”，待写数据为空。",
     "focus": "写入游标跨切片推进。",
     "result": "首次写入 3:a，续写后得到 3:abc。",
     "reason": "仅在原生 Rust 工具链中运行。"
   },
   "en": {
     "title": "Resuming a blocked vectored write",
-    "summary": "Implement send in Rust to write the header “3:” and body “abc” to one connection, allowing empty slices between them. The sink accepts the first 3 bytes, then returns WouldBlock. Test that only “bc” remains pending and a retry produces exactly “3:abc” on the wire.",
+    "summary": "If a connection blocks partway through a write, retrying from the start duplicates bytes. Implement a retryable send in Rust that writes the header “3:”, an empty slice and the body “abc” in order.\n\nThe sink accepts 3 bytes, then returns WouldBlock with only “3:a” written.\nBefore the retry, only “bc” remains to be sent.\nAfter the retry, the receiver has exactly “3:abc” and no bytes remain pending.",
     "focus": "Advance the cursor across slice boundaries.",
     "result": "The first write yields 3:a. Resuming yields 3:abc.",
     "reason": "Requires a native Rust toolchain."
