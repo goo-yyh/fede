@@ -1,4 +1,4 @@
-# 单篇文稿契约
+# 单题文件契约
 
 `lesson.md` 首行为 `---`，接多行严格 JSON 头，单独一行 `---` 结束。头使用下列字段，不能加入自定义字段。
 
@@ -6,16 +6,26 @@
 |---|---|
 | date, track, revision | 上海日期 YYYY-MM-DD，fe 或 be，首版整数 1 |
 | tags, types | 非空字符串数组。types 每项必须为五种类型之一 |
-| sources | 一手来源数组。每项含 title、完整 https url、date（事件日或 living）、accessed（实际查阅日）、status，可加 version |
-| zh, en | 各为对象，含 title、summary、focus、result、reason 字符串。两种语言的结果数值一致。仅 browser 模式 reason 可为空 |
+| sources | 内部核查用的一手来源数组。每项含 title、完整 https url、date（事件日或 living）、accessed（实际查阅日）、status，可加 version。禁止在题目或代码中罗列来源 |
+| zh, en | 各为对象，含 title、summary、focus、result、reason 字符串。title 就是完整题目。summary 与 focus 各用短句供检索和选题去重。result 只写可核验的结果，两语言数值一致。仅 browser 模式 reason 可为空 |
 | mode, entry, environment | FE 用 browser 或 documented，入口 index.html。BE 用 documented，入口 src/main.rs。注明真实浏览器或工具链。documented 的 reason 给出为何无法在页面准确复现 |
 | checks, output | FE 为按顺序执行的检查数组和空字符串。每步含 selector 及 click:true、text 字符串包含、count 整数三者之一。BE 为空数组和完整 stdout 字符串，省略末尾换行 |
 | runtime | 可选。前端默认 dom，也可选 react 或 vue。共享运行库以全局变量 React 和 ReactDOM，或 Vue 提供。只用无需转译的经典脚本 |
 | excerpts | 由 seal 生成的摘录摘要。不要手填 |
 
-每节由单独一行 `@@ zh mechanism` 之类的标记开始，下一行是 `### ` 三级标题。id 使用小写字母和短横线。写完所有中文节后依次写 `@@ en mechanism` 等英文节，段落 ID 和顺序相同。关键代码使用独立行 `{{code:src/lib.rs:7-14}}` 标记，按实际文件定位，从 1 开始，含首尾。两种语言的引用及顺序完全一致，不要在正文复写代码。
+JSON 头之后只保留一组双语定位标记。每种语言各一个短标题，下面只有行段标记。首个行段指向打开时应展示的核心实现，覆盖关键注释及相关代码。根据最终文件调整行号，从 1 开始，含首尾。两种语言的 ID、文件、行段和顺序相同。
 
-最后连续定义 2 至 64 个逻辑文件。每个以 `@@ file src/lib.rs rust` 一类标记单独起行，下一行立即开始原始文件内容，不嵌套代码围栏。文件路径为相对路径。展示的答案与测试还原的文件字节一致。
+```text
+@@ zh solution
+### 代码
+{{code:src/lib.rs:7-14}}
+
+@@ en solution
+### Code
+{{code:src/lib.rs:7-14}}
+```
+
+随后连续定义 2 至 64 个逻辑文件。每个以 `@@ file src/lib.rs rust` 一类标记单独起行，下一行立即开始原始文件内容，不嵌套代码围栏。文件路径为相对路径。使用文件语言的合法注释语法，在关键处成对写简短中文、英文注释，单独成行。展示和测试还原的文件字节一致。
 
 - FE 的 index.html 可为片段，CSS 写作 @@ file state.css css，JS 写作 @@ file app.js javascript。断言总数不超过 64 条。text 为选择器匹配元素的文本子串，需要检查可见性时在 selector 加 :visible。CSS 与 JS 自动按出现顺序拼入沙箱，不引用外链、网络请求、模块导入、构建工具或持久存储。真实预览先设置 srcdoc 再插入 iframe。需要布局结果时等待布局信号。验证重要状态时同时检查预期内容和互斥状态数量。
 - BE 依赖目录只写 `deps/Cargo.toml` 和 `deps/Cargo.lock`，使用 edition 2024、标准库、Rust 1.96.0。写 `src/main.rs`、独立的逻辑模块及能检出错误的 `#[test]`。运行校验包括 fmt、Clippy、debug 和 release 测试及精确 stdout。正式答案勿引用临时目录。

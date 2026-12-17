@@ -69,8 +69,8 @@ export const urls = langs.flatMap((l) => [
 ]);
 export const localSummary = (l: Lang) =>
   l === 'zh'
-    ? '每天两篇技术精读，前端与 Rust 后端各 15 分钟。从真实技术变化出发，阅读分文件实现、运行结果和工程取舍。'
-    : 'Two independent 15-minute reads on frontend engineering and Rust. Explore working code, verified results and design trade-offs in Chinese or English.';
+    ? '每天一道前端题、一道 Rust 后端题。直接阅读多文件源码与中英文注释，在线预览或查看实测输出。'
+    : 'One frontend task and one Rust backend task every day. Browse project files with comments in Chinese and English, run previews and check verified output.';
 export const absolute = (path: string) => new URL(path, base).href;
 export const escapeXml = (s: string) =>
   s

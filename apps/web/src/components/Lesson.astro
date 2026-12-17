@@ -1,240 +1,158 @@
 ---
 import Icon from './Icon.astro';
 import PanelBar from './PanelBar.astro';
-import { type Lang, type Entry, trackName, dateText, url } from '../lib/content';
-import { split, highlight } from '../lib/render';
+import { type Lang, type Entry, trackName, url } from '../lib/content';
+import { highlight } from '../lib/render';
 import '../styles/reader.css';
 
 interface Props {
   lang: Lang;
   entry: Entry;
-  paired: Entry;
   desk?: boolean;
   archive?: boolean;
 }
-const { lang: l, entry: e, paired, desk = false, archive = false } = Astro.props;
+const { lang: l, entry: e, desk = false, archive = false } = Astro.props;
 const zh = l === 'zh',
   copy = e[l],
   prefix = desk ? e.track + '-' : '';
 const source = await Promise.all(
-  e.files.map(async (file) => ({ ...file, lines: await highlight(file) })),
+  e.files.map(async (file, i) => {
+    const cut = file.path.lastIndexOf('/');
+    return {
+      ...file,
+      i,
+      name: file.path.slice(cut + 1),
+      dir: cut < 0 ? '' : file.path.slice(0, cut),
+      lines: await highlight(file),
+    };
+  }),
 );
-const sections = e.sections[l].map((s) => ({ id: s.id, parts: split(s.body) }));
-const first = sections.flatMap((s) => s.parts).find((p) => p.kind === 'excerpt');
-const initial = first?.path ?? e.entry;
-const dirs = Array.from(
-  new Set(source.map((file) => file.path.split('/').slice(0, -1).join('/'))),
-).sort();
-const resultLabel = zh ? '验证结果' : 'Verified result';
+// The first checked range identifies the main solution. All files come from the verified bundle.
+const initial =
+  e.sections[l].map((s) => s.body.match(/^\{\{code:([^:]+):/m)?.[1]).find(Boolean) ?? e.entry;
+const dirs = Array.from(new Set(source.map((f) => f.dir))).sort((a, b) =>
+  a && b ? a.localeCompare(b) : b.length - a.length,
+);
+const groupLabel = zh ? '项目文件' : 'Files';
+const wrap = zh ? '自动换行' : 'Wrap lines';
+const title = copy.title;
 ---
 
 <article
-  class:list={['reader', e.track]}
-  data-panel={desk ? e.track : undefined}
+  class:list={['reader', e.track, { single: !desk }]}
   id={desk ? 'panel-' + e.track : undefined}
+  data-panel={desk ? e.track : undefined}
   aria-label={trackName(e, l)}
 >
-  {desk ? (
-    <PanelBar lang={l} entry={e} archive={archive} />
-  ) : (
-    <header class="title-block">
-      <div class="label">
-        <a href={`/${l}/`} class="return" aria-label={zh ? '返回首页' : 'Home'}>
-          <Icon name="back" size={19} />
+  <PanelBar lang={l} entry={e} archive={archive} desk={desk} />
+  <header class="question">
+    {desk ? (
+      <h2>
+        <a href={url(e, l)} title={zh ? '单独打开' : 'Open separately'}>
+          {zh ? title.split(/(?<=[，、])/).map((phrase) => <span>{phrase}</span>) : title}
         </a>
-        <strong>{trackName(e, l)}</strong>
-        <span class="rule"></span>
-        <time>{dateText(e.date, l)}</time>
-        <span class="rule"></span>
-        <Icon name="clock" size={14} />
-        {zh ? '15 分钟' : '15 min'}
-      </div>
-      <h1>{copy.title}</h1>
-      <p>{copy.summary}</p>
-    </header>
-  )}
-  <div class="reading-grid">
-    <div class="story" tabindex={desk ? 0 : undefined} aria-label={desk ? copy.title : undefined}>
-      {desk && (
-        <header class="question">
-          <div class="small-meta">
-            {!archive && <time datetime={e.date}>{e.date.replaceAll('-', '.')}</time>}
-            <span>{zh ? '15 分钟' : '15 min'}</span>
-          </div>
-          <h2>
-            <a href={url(e, l)} title={zh ? '打开独立阅读页' : 'Open standalone page'}>
-              {zh ? copy.title.split(/(?<=，)/).map((phrase) => <span>{phrase}</span>) : copy.title}
-            </a>
-          </h2>
-          <p>{copy.summary}</p>
-        </header>
-      )}
-      <p class="focus">
-        <strong>{zh ? '重点' : 'Focus'}</strong>
-        {copy.focus}
-      </p>
-      {sections.map((section) => (
-        <section id={prefix + section.id} data-name={section.id} data-chapter>
-          {section.parts.map((part) => {
-            if (part.kind === 'prose') return <div class="prose" set:html={part.html} />;
-            const file = source.find((file) => file.path === part.path)!;
-            return (
-              <div class="excerpt">
-                <a
-                  class="jump"
-                  href={'#' + prefix + 'file-' + source.indexOf(file)}
-                  data-path={part.path}
-                  data-from={part.start}
-                  data-to={part.end}
-                >
-                  <Icon name="code" />
-                  <span>{part.path}</span>
-                  <small>
-                    L{part.start}–{part.end}
-                  </small>
-                  <Icon name="expand" size={15} />
-                </a>
-                <pre tabindex="0"><code>{file.lines.slice(part.start-1,part.end).map((line,index)=><span class="line" data-n={part.start+index} set:html={line}/>)}</code></pre>
-              </div>
-            );
-          })}
-        </section>
-      ))}
-      <section data-name="result" id={prefix + 'result'} data-chapter class="result">
-        <h3>
-          <Icon name="check" size={19} />
-          {resultLabel}
-        </h3>
-        <p>{copy.result}</p>
-        {e.output && <pre tabindex="0">{e.output}</pre>}
-        <small>{e.environment}</small>
-        {copy.reason && <p class="why">{copy.reason}</p>}
-      </section>
-      <section data-name="sources" id={prefix + 'sources'} data-chapter class="sources">
-        <h3>{zh ? '原始资料' : 'Primary sources'}</h3>
-        {e.sources.map((s) => (
-          <a href={s.url} target="_blank" rel="noopener noreferrer">
-            <span>
-              {s.title}
-              <small>
-                {[s.version, s.status, s.date === 'living' ? null : s.date].filter(Boolean).join(' · ')}
-              </small>
-            </span>
-            <Icon name="diagonal" />
-          </a>
-        ))}
-      </section>
-      {!desk && (
-        <a class="paired" href={url(paired, l)}>
-          <small>
-            {zh ? '同日' : 'Same edition'} · {trackName(paired, l)}
-          </small>
-          {paired[l].title}
-          <Icon name="arrow" />
-        </a>
-      )}
-    </div>
-
-    <aside class="workspace" id={prefix + 'files'} aria-label={zh ? '代码工作区' : 'Source workspace'}>
-      <div class="tools">
-        <strong>
-          <Icon name="folder" />
-          {zh ? '项目文件' : 'Files'}
+      </h2>
+    ) : (
+      <h1>{title}</h1>
+    )}
+  </header>
+  <div class="workspace" id={prefix + 'files'}>
+    <div class="editor wrapped">
+      <div class="file-tools">
+        <button
+          class="toggle-tree js-only"
+          aria-controls={prefix + 'tree'}
+          aria-expanded="true"
+          title={groupLabel}
+        >
+          <Icon name="folder" size={16} />
+          <span>{groupLabel}</span>
+          <Icon name="down" size={13} />
+        </button>
+        <strong class="current-path" id={prefix + 'path'}>
+          {initial}
         </strong>
-        <button id={prefix + 'copy'} class="js-only">
-          <Icon name="copy" />
+        <button class="wrap js-only" aria-pressed="true" aria-label={wrap} title={wrap}>
+          <Icon name="wrap" size={17} />
+        </button>
+        <button
+          class="copy js-only"
+          id={prefix + 'copy'}
+          aria-label={zh ? '复制文件' : 'Copy file'}
+          title={zh ? '复制文件' : 'Copy file'}
+        >
+          <Icon name="copy" size={16} />
           <span>{zh ? '复制' : 'Copy'}</span>
         </button>
-        {e.mode === 'browser' && (
-          <button class="run" id={prefix + 'run'} hidden>
-            <Icon name="play" size={14} />
-            {zh ? '运行' : 'Run'}
-          </button>
-        )}
-        <button id={prefix + 'exit'} class="exit js-only" aria-label={zh ? '收起代码' : 'Close files'}>
-          <Icon name="close" />
+      </div>
+      <nav class="tree" id={prefix + 'tree'} aria-label={groupLabel}>
+        {dirs.map((dir) => {
+          const links = source
+            .filter((file) => file.dir === dir)
+            .map((file) => (
+              <a
+                href={'#' + prefix + 'file-' + file.i}
+                class="file-link"
+                data-path={file.path}
+                data-kind={file.language}
+                aria-current={file.path === initial ? 'true' : undefined}
+                title={file.path}
+              >
+                <Icon name="file" size={14} />
+                <span>{file.name}</span>
+              </a>
+            ));
+          return dir ? (
+            <details open>
+              <summary>
+                <Icon name="down" size={12} />
+                <Icon name="folder" size={15} />
+                {dir}
+              </summary>
+              <div>{links}</div>
+            </details>
+          ) : (
+            <div>{links}</div>
+          );
+        })}
+      </nav>
+      <div class="file-body">
+        {source.map((file) => (
+          <section
+            class="file"
+            id={prefix + 'file-' + file.i}
+            data-file={file.path}
+            data-language={file.language}
+          >
+            <h3>{file.path}</h3>
+            <pre
+              tabindex="0"
+              aria-label={file.path}
+            ><code>{file.lines.map((line,index)=><span data-n={index+1} class="line" set:html={line}/>)}</code></pre>
+          </section>
+        ))}
+      </div>
+    </div>
+    <div class="demo" id={prefix + 'demo'} hidden>
+      <div class="file-tools">
+        <strong>
+          {e.mode === 'browser' ? (zh ? '运行预览' : 'Preview') : zh ? '实测输出' : 'Verified output'}
+        </strong>
+        {e.mode === 'browser' && <button id={prefix + 'restart'}>{zh ? '重置' : 'Reset'}</button>}
+        <button id={prefix + 'stop'}>
+          <Icon name="back" size={15} />
+          {zh ? '返回代码' : 'Back to code'}
         </button>
       </div>
-      <p class="notice" id={prefix + 'notice'} role="status" hidden></p>
-      <div class="demo" id={prefix + 'demo'} hidden>
-        <div>
-          <strong>{zh ? '运行预览' : 'Preview'}</strong>
-          <button id={prefix + 'restart'}>{zh ? '重置' : 'Reset'}</button>
-          <button id={prefix + 'stop'}>{zh ? '回到源码' : 'View source'}</button>
-        </div>
-        <div id={prefix + 'stage'}></div>
+      {e.mode === 'browser' && <div class="stage" id={prefix + 'stage'} hidden></div>}
+      <div class="output" id={prefix + 'results'}>
+        <pre id={prefix + 'output'}>{e.output || copy.result}</pre>
+        <small>{e.environment}</small>
+        {copy.reason && <small class="native">{copy.reason}</small>}
       </div>
-      <div class="editor">
-        <nav class="tree" aria-label={zh ? '文件目录' : 'File tree'}>
-          {dirs.map((dir) => (
-            <div>
-              {dir && (
-                <small>
-                  <Icon name="folder" size={13} />
-                  {dir}
-                </small>
-              )}
-              {source
-                .filter((file) => file.path.split('/').slice(0, -1).join('/') === dir)
-                .map((file) => (
-                  <a
-                    href={'#' + prefix + 'file-' + source.indexOf(file)}
-                    class:list={['file-link', { indent: dir }]}
-                    aria-current={initial === file.path ? 'true' : undefined}
-                    data-path={file.path}
-                    title={file.path}
-                  >
-                    {file.path.split('/').at(-1)}
-                  </a>
-                ))}
-            </div>
-          ))}
-        </nav>
-        <label class="chooser">
-          <select id={prefix + 'file-picker'} aria-label={zh ? '切换文件' : 'Select a file'}>
-            {source.map((file) => (
-              <option value={file.path} selected={file.path === initial}>
-                {file.path}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div class="file-body">
-          {source.map((file, i) => (
-            <section
-              id={prefix + 'file-' + i}
-              data-file={file.path}
-              data-language={file.language}
-              class:list={['file', { opening: initial === file.path }]}
-            >
-              <small>
-                {file.path}
-                <span>
-                  {file.lines.length} {zh ? '行' : 'lines'}
-                </span>
-              </small>
-              <pre
-                tabindex="0"
-                aria-label={file.path}
-              ><code>{file.lines.map((line,index)=><span data-n={index+1} class="line" set:html={line}/>)}</code></pre>
-            </section>
-          ))}
-        </div>
-      </div>
-      <div class="environment">
-        <Icon name="check" size={14} />
-        {e.environment}
-        <a href={'#' + prefix + 'result'}>{resultLabel}</a>
-      </div>
-      {e.mode === 'documented' && <div class="native">{copy.reason}</div>}
-    </aside>
+    </div>
+    <div class="notice" id={prefix + 'notice'} role="status" hidden></div>
   </div>
-  {!desk && (
-    <a href={'#' + prefix + 'files'} class="open-files">
-      <Icon name="code" />
-      {zh ? '查看源码' : 'View code'}
-    </a>
-  )}
   <script
     type="application/json"
     id={prefix + 'reader-config'}
@@ -242,10 +160,7 @@ const resultLabel = zh ? '验证结果' : 'Verified result';
       l,
       initial,
       runtime: e.runtime ?? 'dom',
-      mode: e.mode,
       media: e.tags.includes('MediaSource'),
-      first: first ? [first.start, first.end] : [],
-      entry: e.entry,
     }).replaceAll('<', '\\u003c')}
   />
 </article>

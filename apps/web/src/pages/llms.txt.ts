@@ -12,15 +12,13 @@ export function GET() {
     '',
     localSummary('zh'),
     '',
-    'Each edition pairs two independent articles. The Chinese and English versions share the same implementation and verified results.',
-    '',
     '## Library',
     '',
-    '- [Complete bilingual text and source files](' + absolute('/llms-full.txt') + ')',
+    '- [All tasks and source files](' + absolute('/llms-full.txt') + ')',
   ];
   for (const lang of langs) {
     lines.push('', lang === 'zh' ? '## 中文' : '## English');
-    const labels = lang === 'zh' ? ['最新一期', '文章归档'] : ['Latest edition', 'Archive'];
+    const labels = lang === 'zh' ? ['最新一期', '往期题目'] : ['Latest edition', 'Archive'];
     lines.push(
       '',
       `- [${labels[0]}](${absolute('/' + lang + '/')})`,
@@ -29,7 +27,7 @@ export function GET() {
     for (const entry of entries.slice(0, 10)) {
       const text = entry[lang];
       lines.push(
-        `- [${entry.date} · ${trackName(entry, lang)} · ${label(text.title)}](${absolute(url(entry, lang))}) — ${label(text.summary)}`,
+        `- [${entry.date} · ${trackName(entry, lang)} · ${label(text.title)}](${absolute(url(entry, lang))})`,
       );
     }
   }

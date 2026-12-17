@@ -6,9 +6,12 @@ export function workspace(root: HTMLElement) {
   const zh = config.l === 'zh';
   const files = Array.from(root.querySelectorAll<HTMLElement>('[data-file]'));
   const links = Array.from(root.querySelectorAll<HTMLAnchorElement>('.file-link'));
-  const picker = get<HTMLSelectElement>('file-picker'),
-    pane = get('files'),
-    editor = pane.querySelector<HTMLElement>('.editor')!;
+  const tree = get('tree'),
+    editor = root.querySelector<HTMLElement>('.editor')!;
+  const treeButton = root.querySelector<HTMLButtonElement>('.toggle-tree')!;
+  const wrap = root.querySelector<HTMLButtonElement>('.wrap')!;
+  const result = root.querySelector<HTMLButtonElement>('.show-result')!;
+  const restart = get<HTMLButtonElement>('restart');
   const toast = get('notice'),
     stage = get('stage'),
     demo = get('demo'),
@@ -33,9 +36,13 @@ export function workspace(root: HTMLElement) {
     demo.hidden = true;
     editor.hidden = false;
     msg('');
+    if (stage) stage.hidden = true;
+    if (restart) restart.hidden = true;
+    get('results').hidden = true;
   }
   function remember() {
     const url = new URL(location.href);
+    if (url.hash.startsWith('#' + prefix + 'file-')) url.hash = '';
     url.searchParams.set(prefix + 'file', active.dataset.file!);
     if (range.length) url.searchParams.set(prefix + 'lines', range.join('-'));
     else url.searchParams.delete(prefix + 'lines');
@@ -46,7 +53,9 @@ export function workspace(root: HTMLElement) {
     if (!next) return;
     stop();
     active = next;
-    picker.value = path;
+    get('path').textContent = path;
+    const group = links.find((a) => a.dataset.path === path)?.closest('details');
+    if (group) group.open = true;
     files.forEach((f) => (f.hidden = f !== next));
     links.forEach((a) => a.setAttribute('aria-current', String(a.dataset.path === path)));
     const rows = active.querySelectorAll<HTMLElement>('.line');
@@ -57,24 +66,58 @@ export function workspace(root: HTMLElement) {
     rows.forEach((row, i) =>
       row.classList.toggle('hot', !!range.length && i + 1 >= range[0] && i + 1 <= range[1]),
     );
+    pendingLine = range[0] || 0;
     align();
     if (save) remember();
+  }
+  // Align an explicit line link only after its panel has a layout. Never reset a user's scroll on resize.
+  let pendingLine = 0;
+  function align() {
+    if (!pendingLine || root.hidden) return;
+    const row = active.querySelector<HTMLElement>('.hot');
+    const pre = active.querySelector('pre')!;
+    if (!row || !pre.clientHeight) return;
+    pre.scrollTop = Math.max(
+      0,
+      row.getBoundingClientRect().top - pre.getBoundingClientRect().top + pre.scrollTop - 48,
+    );
+    pendingLine = 0;
   }
   const params = new URLSearchParams(location.search);
   const target = files.find((f) => f.dataset.file === params.get(prefix + 'file'))?.dataset.file;
   document.documentElement.classList.add('interactive');
   select(
     target || config.initial,
-    target ? (params.get(prefix + 'lines') || '').split('-').map(Number) : config.first,
+    target ? (params.get(prefix + 'lines') || '').split('-').map(Number) : [],
     false,
   );
-  picker.onchange = () => select(picker.value);
+  for (const link of links) {
+    link.onclick = (ev) => {
+      if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.shiftKey) return;
+      ev.preventDefault();
+      select(link.dataset.path!);
+    };
+  }
+  const openHash = () => {
+    if (!location.hash.startsWith('#' + prefix + 'file-')) return;
+    const file = files.find((f) => f.id === location.hash.slice(1));
+    if (file) select(file.dataset.file!);
+  };
+  window.addEventListener('hashchange', openHash);
+  openHash();
+  treeButton.onclick = () => {
+    tree.hidden = !tree.hidden;
+    treeButton.setAttribute('aria-expanded', String(!tree.hidden));
+  };
+  wrap.onclick = () => wrap.setAttribute('aria-pressed', String(editor.classList.toggle('wrapped')));
+  let copiedTimer = 0;
   get('copy').onclick = async () => {
     try {
       await navigator.clipboard.writeText(original(active));
       const label = get('copy').querySelector('span')!;
       label.textContent = zh ? '已复制' : 'Copied';
-      window.setTimeout(() => (label.textContent = zh ? '复制' : 'Copy'), 1400);
+      clearTimeout(copiedTimer);
+      copiedTimer = window.setTimeout(() => (label.textContent = zh ? '复制' : 'Copy'), 1400);
     } catch {
       msg(
         zh ? '无法访问剪贴板，请选中代码手动复制。' : 'Clipboard unavailable. Select and copy the text.',
@@ -87,6 +130,8 @@ export function workspace(root: HTMLElement) {
     const ticket = (session = crypto.randomUUID());
     demo.hidden = false;
     editor.hidden = true;
+    stage.hidden = false;
+    restart.hidden = false;
     msg(zh ? '正在启动…' : 'Starting…');
     const fail = (reason: string) => {
       if (ticket === session) {
@@ -142,57 +187,33 @@ export function workspace(root: HTMLElement) {
       msg(text || 'Preview error');
     }
   });
-  if (run) {
-    const supported =
-      (!config.media ||
-        (typeof MediaSource !== 'undefined' &&
-          CSS.supports('selector(video:playing:buffering:stalled) and selector(video:paused)'))) &&
-      'srcdoc' in HTMLIFrameElement.prototype &&
-      !!globalThis.crypto?.randomUUID;
-    if (supported) {
-      run.hidden = false;
-      run.onclick = start;
-      get('restart').onclick = start;
-      get('stop').onclick = stop;
-    } else {
-      const note = document.createElement('p');
-      note.className = 'native';
-      note.textContent = zh
-        ? '当前浏览器缺少实验所需能力，请查看实测结果。'
-        : 'This browser lacks required features. See verified results.';
-      pane.append(note);
-    }
+  const supported =
+    run &&
+    (!config.media ||
+      (typeof MediaSource !== 'undefined' &&
+        CSS.supports('selector(video:playing:buffering:stalled) and selector(video:paused)'))) &&
+    'srcdoc' in HTMLIFrameElement.prototype &&
+    !!globalThis.crypto?.randomUUID;
+  if (supported) {
+    run.hidden = false;
+    run.onclick = start;
+    restart.onclick = start;
+  } else {
+    result.hidden = false;
+    result.onclick = () => {
+      stop();
+      demo.hidden = false;
+      editor.hidden = true;
+      get('results').hidden = false;
+    };
   }
-
-  function follow(link: HTMLAnchorElement) {
-    select(
-      link.dataset.path!,
-      link.dataset.from ? [Number(link.dataset.from), Number(link.dataset.to)] : [],
-    );
+  function back() {
+    stop();
+    (supported ? run : result).focus({ preventScroll: true });
   }
-  function align() {
-    const pre = active.querySelector('pre')!;
-    pre.scrollTop = range.length
-      ? Math.max(0, (range[0] - 3) * parseFloat(getComputedStyle(pre).lineHeight))
-      : 0;
-    pre.scrollLeft = 0;
-  }
-  return {
-    get,
-    select,
-    follow,
-    pane,
-    demo,
-    run,
-    start,
-    stop,
-    params,
-    target,
-    get file() {
-      return active.dataset.file!;
-    },
-    get lines() {
-      return range;
-    },
-  };
+  get('stop').onclick = back;
+  root.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && !demo.hidden) back();
+  });
+  return { stop, align };
 }

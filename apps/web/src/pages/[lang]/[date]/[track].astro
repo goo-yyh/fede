@@ -3,23 +3,21 @@ import Layout from '../../../components/Layout.astro';
 import Lesson from '../../../components/Lesson.astro';
 import { langs, entries, type Lang, type Entry } from '../../../lib/content';
 export function getStaticPaths() {
-  return entries.flatMap((e) =>
-    langs.map((lang) => ({ params: { lang, date: e.date, track: e.track }, props: { entry: e } })),
+  return entries.flatMap((entry) =>
+    langs.map((lang) => ({ params: { lang, date: entry.date, track: entry.track }, props: { entry } })),
   );
 }
 interface Props {
   entry: Entry;
 }
 const l = Astro.params.lang as Lang;
-const { entry: e } = Astro.props,
-  copy = e[l],
-  paired = entries.find((a) => a.date === e.date && a.track !== e.track)!;
+const { entry: e } = Astro.props;
 ---
 
-<Layout lang={l} title={copy.title} description={copy.summary} article={e}>
-  <Lesson lang={l} entry={e} paired={paired} />
+<Layout lang={l} title={e[l].title} description={e[l].summary} article={e} desk>
+  <Lesson lang={l} entry={e} />
   <script>
-    import { mountReader } from '../../../lib/reader';
-    mountReader(document.querySelector<HTMLElement>('.reader')!);
+    import { workspace } from '../../../lib/workspace';
+    workspace(document.querySelector<HTMLElement>('.reader')!);
   </script>
 </Layout>

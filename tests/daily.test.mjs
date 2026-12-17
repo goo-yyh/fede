@@ -55,11 +55,14 @@ test('offline plan has per-track time-bounded queries and rejects invalid identi
 });
 
 test('offline editor double checks the search receipt, repair bound and restricted subprocess', async (t) => {
-  const { root, run, drafts, clean } = setup(t);
+  const { root, run, clean } = setup(t);
   const bin = join(root, 'bin');
   mkdirSync(bin);
-  const file = join(drafts, 'fe', 'lesson.md');
+  const file = '.agents/skills/fede-daily/references/examples/stream-break/lesson.md';
   const lesson = readFileSync(file, 'utf8');
+  const prose = lesson.replace(/^### .+$/m, '$&\nHere is the detailed explanation.');
+  const badRange = lesson.replaceAll(/-\d+}}/g, '-999999}}');
+  assert.notEqual(badRange, lesson);
   const previous = process.env.PATH;
   // No model invocation. Limit PATH to the test doubles. Only the npm
   // wrapper restores the real executable path for the local verifier.
@@ -68,16 +71,15 @@ test('offline editor double checks the search receipt, repair bound and restrict
     `#!/bin/sh\nPATH=${JSON.stringify(previous)}; export PATH\nexec npm "$@"\n`,
     { mode: 0o700 },
   );
-  function install(search) {
+  function install(search, first = badRange, retry = lesson) {
     const editor = `#!${process.execPath}
 const fs = require('node:fs');
 const prompt = fs.readFileSync(0,'utf8');
 const args=process.argv.slice(2);
 const allowed = ['--search','--ephemeral','--ignore-user-config','read-only','shell_tool','--output-schema'];
 if (!allowed.every(value=>args.includes(value)) || process.env.FEDE_DUMMY_SECRET ||
- !prompt.includes('单篇文稿契约') || !prompt.includes('fede-daily') || !prompt.includes('完整双语阅读稿')) process.exit(12);
-const lesson = ${JSON.stringify(lesson)};
-const answer = prompt.includes('上次候选稿') ? lesson : lesson.replaceAll('state.css:10-16','state.css:10-999999');
+ !prompt.includes('单题文件契约') || !prompt.includes('fede-daily') || !prompt.includes('简短双语注释')) process.exit(12);
+const answer = prompt.includes('上次候选稿') ? ${JSON.stringify(retry)} : ${JSON.stringify(first)};
 fs.writeFileSync('answer.json', JSON.stringify({lesson:answer,cargoToml:'',cargoLock:''}));
 console.log(JSON.stringify({type:'item.completed',item:{type:${JSON.stringify(search ? 'web_search' : 'agent_message')}}}));
 `;
@@ -89,6 +91,9 @@ console.log(JSON.stringify({type:'item.completed',item:{type:${JSON.stringify(se
     process.env.FEDE_DUMMY_SECRET = 'should-not-leak';
     install(false);
     await assert.rejects(run('--track', 'fe'), /No completed live web search/);
+    clean();
+    install(true, prose, prose);
+    await assert.rejects(run('--track', 'fe'), /one code-only section/);
     clean();
     install(true);
     assert.deepEqual((await run('--track', 'fe')).written, ['fe']);

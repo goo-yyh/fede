@@ -5,71 +5,77 @@ interface Props {
   lang: Lang;
   entry: Entry;
   archive: boolean;
+  desk: boolean;
 }
-const { lang, entry: e, archive } = Astro.props;
+const { lang, entry: e, archive, desk } = Astro.props;
 const zh = lang === 'zh',
   fe = e.track === 'fe',
-  name = trackName(e, lang);
+  name = trackName(e, lang),
+  prefix = desk ? e.track + '-' : '';
 const other = fe ? (zh ? '后端' : 'backend') : zh ? '前端' : 'frontend';
 const collapse = zh ? '收起' + name : 'Collapse ' + name.toLowerCase();
 const restore = zh ? '展开' + other : 'Show ' + other;
 ---
 
 <div class="panel-bar">
+  {!desk && (
+    <a class="return" href={'/' + lang + '/'} aria-label={zh ? '返回首页' : 'Home'}>
+      <Icon name="back" size={20} />
+    </a>
+  )}
   <strong class="track-name">
     <span>
       <Icon name={fe ? 'code' : 'server'} size={18} />
     </span>
     {name}
   </strong>
-  <div class="switcher js-only">
-    {(['fe', 'be'] as const).map((t, index) => (
-      <button type="button" class={t} data-show={t} aria-pressed={e.track === t}>
-        {(zh ? ['前端', '后端'] : ['Frontend', 'Backend'])[index]}
-      </button>
-    ))}
-  </div>
-  <div class="meta">
-    {!archive && <time datetime={e.date}>{e.date.replaceAll('-', '.')}</time>}
-    <span>
-      <Icon name="clock" size={14} />
-      {zh ? '15 分钟' : '15 min'}
-    </span>
-  </div>
+  {desk && (
+    <div class="switcher js-only">
+      {(['fe', 'be'] as const).map((t, index) => (
+        <button type="button" class={t} data-show={t} aria-pressed={e.track === t}>
+          {(zh ? ['前端', '后端'] : ['Frontend', 'Backend'])[index]}
+        </button>
+      ))}
+    </div>
+  )}
+  {!archive && (
+    <time class="meta" datetime={e.date}>
+      {e.date.replaceAll('-', '.')}
+    </time>
+  )}
   <div class="panel-actions js-only">
-    <button class="code-toggle" aria-controls={e.track + '-files'} aria-expanded="false">
-      <span class="see-code">
-        <Icon name="folder" size={16} />
-        {zh ? '源码' : 'Code'}
-      </span>
-      <span class="see-text">
-        <Icon name="read" size={16} />
-        {zh ? '题目' : 'Read'}
-      </span>
-    </button>
     {e.mode === 'browser' && (
-      <button class="preview" hidden>
+      <button id={prefix + 'run'} class="run" hidden>
         <Icon name="play" size={14} />
         {zh ? '运行' : 'Run'}
       </button>
     )}
     <button class="show-result" hidden>
-      <Icon name="check" size={15} />
-      {zh ? '结果' : 'Result'}
+      <Icon name="terminal" size={16} />
+      {zh ? '输出' : 'Output'}
     </button>
-    <span class="separator"></span>
-    <button class="collapse" aria-label={collapse} title={collapse} aria-controls={'panel-' + e.track}>
-      <Icon name={fe ? 'left' : 'right'} size={18} />
-      <span>{zh ? '收起' : 'Hide'}</span>
-    </button>
-    <button
-      class="restore"
-      aria-label={restore}
-      title={restore}
-      aria-controls={fe ? 'panel-be' : 'panel-fe'}
-    >
-      <Icon name="split" size={18} />
-      {restore}
-    </button>
+    {desk && (
+      <>
+        <span class="separator"></span>
+        <button
+          class="collapse"
+          aria-label={collapse}
+          title={collapse}
+          aria-controls={'panel-' + e.track}
+        >
+          <Icon name={fe ? 'left' : 'right'} size={18} />
+          <span>{zh ? '收起' : 'Hide'}</span>
+        </button>
+        <button
+          class="restore"
+          aria-label={restore}
+          title={restore}
+          aria-controls={fe ? 'panel-be' : 'panel-fe'}
+        >
+          <Icon name="split" size={18} />
+          {restore}
+        </button>
+      </>
+    )}
   </div>
 </div>

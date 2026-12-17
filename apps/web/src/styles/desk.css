@@ -1,4 +1,4 @@
-/* Side-by-side readers fill the screen. Without scripting each stays a complete document. */
+/* The two topics share a title row so their file trees start at the same height. */
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -6,372 +6,56 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.desk main {
-  width: 100%;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-}
-.interactive body.desk {
-  height: 100dvh;
-  min-height: 0;
-  overflow: hidden;
-}
-.interactive .desk main,
-.panels,
-.panels .reader {
-  min-width: 0;
-  min-height: 0;
-}
 .panels {
-  display: flex;
   flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-height: 0;
 }
 .panels .reader {
-  --tint: color-mix(in srgb, var(--accent) 7%, white);
-  --inset: clamp(26px, 3.5vw, 78px);
-  flex: 1 1 0;
-  display: flex;
-  flex-direction: column;
-  container-type: inline-size;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+}
+.panels:has(.solo) {
+  grid-template-columns: minmax(0, 1fr);
 }
 .panels .reader + .reader:not(.solo) {
-  border-left: 1px solid #deddd7;
-}
-.panel-bar,
-.panel-actions,
-.panel-bar button,
-.panel-bar button span,
-.track-name,
-.meta,
-.meta span {
-  display: flex;
-  align-items: center;
-}
-.panel-bar {
-  background: #fff;
-  padding: 14px clamp(16px, 2.1vw, 42px) 12px;
-  border-bottom: 1px solid var(--line);
-  min-height: 66px;
-  gap: 20px;
-  flex: none;
-  white-space: nowrap;
-}
-.track-name {
-  font-size: 16px;
-  font-weight: 670;
-  color: var(--accent);
-  gap: 9px;
-}
-.track-name span {
-  display: grid;
-  place-items: center;
-  width: 31px;
-  height: 31px;
-  border-radius: 8px;
-  background: var(--tint);
-}
-.meta {
-  color: var(--muted);
-  font: 12px/1.3 var(--mono);
-  gap: 15px;
-}
-.meta span {
-  font-family: Inter, system-ui, sans-serif;
-  gap: 5px;
-}
-.panel-actions {
-  margin-left: auto;
-  gap: 4px;
-}
-.panel-bar button {
-  padding: 8px 10px;
-  color: #504e49;
-  font-weight: 520;
-  border-radius: 7px;
-  font-size: 13px;
-  line-height: 1.45;
-  transition:
-    background-color 0.14s,
-    color 0.14s;
-}
-.panel-bar button,
-.panel-bar button span {
-  gap: 6px;
-}
-.panel-bar button:hover,
-.is-code .code-toggle {
-  background: #f3f2ee;
-  color: var(--ink);
-}
-.panel-bar .preview,
-.panel-bar .show-result {
-  color: var(--accent);
-  background: var(--tint);
-}
-.panel-bar .preview:hover,
-.panel-bar .show-result:hover {
-  color: #fff;
-  background: var(--accent);
-}
-.panel-bar .separator {
-  width: 1px;
-  background: var(--line);
-  height: 16px;
-  margin: 0 6px;
-}
-.panel-bar .collapse,
-.panel-bar .restore {
-  color: var(--muted);
+  border-left: 1px solid #d8d7d2;
 }
 .panel-bar .switcher,
-.panel-bar .code-toggle .see-text,
-.is-code .code-toggle .see-code,
 .solo .collapse,
-.reader:not(.solo) .restore,
-.is-code .panel-bar .preview {
+.reader:not(.solo) .restore {
   display: none;
-}
-.is-code .code-toggle .see-text {
-  display: flex;
-}
-.panels .reading-grid {
-  display: block;
-  margin: 0;
-}
-.interactive .panels .reading-grid {
-  flex: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  gap: 0;
-  align-items: stretch;
-  min-height: 0;
-}
-.panels .story {
-  padding: clamp(26px, 2.8vw, 52px) max(var(--inset), (100% - 835px)/2) 80px;
-  font-size: 16px;
-  line-height: 1.9;
-}
-.panels .reader:not(.solo) .question h2 {
-  max-width: 18.5em;
-}
-.panels .question h2 span {
-  display: inline-block;
-  max-width: 100%;
-}
-.panels .small-meta {
-  display: none;
-  color: var(--muted);
-  font: 12px/1.4 var(--mono);
-  margin-bottom: 12px;
-  gap: 15px;
-}
-.panels .question h2 {
-  font-size: clamp(24px, 4.6cqi, 36px);
-  line-height: 1.44;
-  letter-spacing: -0.035em;
-  font-weight: 700;
-  text-wrap: balance;
-}
-.panels .question p {
-  font-size: 16px;
-  color: #696661;
-  margin: 14px 0 22px;
-  line-height: 1.8;
-  text-wrap: balance;
-}
-.panels .story .focus {
-  font-size: 15px;
-  text-wrap: balance;
-  padding: 12px 17px;
-  background: color-mix(in srgb, var(--accent) 5%, white);
-  border-radius: 0 7px 7px 0;
-  color: var(--ink);
-  line-height: 1.85;
-  margin: 0;
-}
-.panels .story h3 {
-  margin: 32px 0 12px;
-  font-size: 20px;
-}
-.panels .story .result h3 {
-  margin-top: 0;
-  font-size: 17px;
-}
-.interactive .panels .story,
-.interactive .panels .workspace {
-  grid-area: 1 / 1;
-  min-height: 0;
-  overscroll-behavior: contain;
-}
-.interactive .panels .story {
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #d6d4cf transparent;
-  outline-offset: -4px;
-}
-.interactive .panels .is-code .story,
-.interactive .panels .reader:not(.is-code) .workspace {
-  visibility: hidden;
-  pointer-events: none;
-}
-.interactive .panels .workspace {
-  display: flex;
-  flex-direction: column;
-  position: static;
-  border: 0;
-  border-radius: 0;
-  margin: 0;
-  box-shadow: none;
-}
-.interactive .panels .editor,
-.interactive .panels .demo {
-  flex: 1;
-  min-height: 0;
-}
-.interactive .panels .editor {
-  display: grid;
-  grid-template-columns: clamp(135px, 22cqi, 230px) minmax(0, 1fr);
-}
-.interactive .panels .tree {
-  display: block;
-  overflow: auto;
-}
-.interactive .panels .file-body,
-.interactive .panels .file,
-.interactive .panels .demo {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-.interactive .panels .file,
-.interactive .panels .file pre,
-.interactive .panels [id$='-stage'] {
-  flex: 1;
-  min-height: 0;
-  height: auto;
-}
-.interactive .panels iframe {
-  height: 100%;
-}
-.interactive .panels .exit,
-.interactive .panels .chooser {
-  display: none;
-}
-.interactive .panels .file small {
-  display: flex;
-}
-@container (max-width: 609px) {
-  .panel-bar {
-    gap: 13px;
-    padding-inline: 16px;
-  }
-  .panel-actions {
-    gap: 2px;
-  }
-  .panel-bar button {
-    padding-inline: 8px;
-  }
-  .meta {
-    gap: 10px;
-  }
-  .panels .story {
-    font-size: 15px;
-    padding-inline: 26px;
-  }
-  .panels .question p {
-    font-size: 15px;
-  }
-  .panels .story h3 {
-    font-size: 19px;
-  }
-}
-@container (max-width: 565px) {
-  .meta span {
-    display: none;
-  }
-}
-@container (max-width: 510px) {
-  .panel-bar .meta,
-  .panel-bar .collapse span {
-    display: none;
-  }
-  .panels .small-meta {
-    display: flex;
-  }
-  .interactive .panels .editor {
-    display: flex;
-    flex-direction: column;
-  }
-  .interactive .panels .chooser {
-    display: block;
-  }
-  .interactive .panels .file-body {
-    flex: 1;
-  }
-  .interactive .panels .tree,
-  .interactive .panels .file small {
-    display: none;
-  }
-  .panels .chooser select {
-    width: 100%;
-    padding: 10px 14px;
-    font: 13px var(--mono);
-    background: #f6f6f4;
-  }
 }
 @media (max-width: 839px) {
+  .panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html:not(.interactive) .panels {
+    display: block;
+  }
   .panels .reader + .reader:not(.solo) {
-    border-inline-start: 0;
-    border-top: 1px solid var(--line);
+    border-left: none;
   }
-  .panels .story {
-    padding: 24px 20px 60px;
-  }
+  .interactive .panels .track-name,
+  .panel-actions .separator,
   .panel-bar .collapse,
-  .panel-bar .restore,
-  .panel-bar .separator,
-  .interactive .panel-bar .track-name {
+  .panel-bar .restore {
     display: none;
   }
-  .panel-bar .switcher {
+  .interactive .panel-bar .switcher {
     display: flex;
     gap: 3px;
   }
   .panel-bar .switcher button {
     font-size: 14px;
     color: var(--muted);
+    padding: 8px;
   }
   .switcher button[aria-pressed='true'] {
     background: var(--tint);
     color: var(--accent);
     font-weight: 660;
-  }
-  .panel-bar {
-    padding: 17px 12px 9px;
-    gap: 6px;
-    min-height: 61px;
-  }
-  .panel-bar .panel-actions button {
-    padding: 8px 7px;
-  }
-  html:not(.interactive) .panels {
-    display: block;
-  }
-}
-@media (max-width: 360px) {
-  .panel-bar .panel-actions svg {
-    display: none;
-  }
-}
-@media (max-height: 520px) {
-  .interactive .panels .workspace {
-    overflow-y: auto;
-  }
-  .interactive .panels .editor,
-  .interactive .panels .demo {
-    min-height: 220px;
   }
 }

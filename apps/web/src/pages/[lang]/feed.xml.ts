@@ -16,7 +16,7 @@ export function getStaticPaths() {
 export function GET({ params }: { params: { lang: Lang } }) {
   const { lang } = params;
   const zh = lang === 'zh';
-  const title = zh ? '每日技术精读 · 前端与 Rust 后端' : 'Daily reads in frontend engineering and Rust';
+  const title = zh ? '前端与 Rust 后端每日两题' : 'Daily frontend and Rust tasks';
   const items = entries.slice(0, 60).map((entry) => {
     const page = escapeXml(absolute(url(entry, lang)));
     const text = entry[lang];

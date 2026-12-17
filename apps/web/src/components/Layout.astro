@@ -47,7 +47,6 @@ const markup = {
             publisher: org,
             datePublished: article.date,
             keywords: article.tags,
-            citation: article.sources.map((s) => s.url),
             timeRequired: 'PT15M',
             image: base + '/social.png',
           }
@@ -219,10 +218,8 @@ const markup = {
         try {
           localStorage.setItem('fede.language', alt.pathname.slice(1, 3));
         } catch {}
-        if (!document.body.classList.contains('desk') && !document.getElementById('reader-config')) {
-          alt.search = location.search;
-          alt.hash = location.hash;
-        }
+        alt.search = location.search;
+        alt.hash = location.hash;
       });
       if (location.hostname === 'fede.day') {
         import('@vercel/analytics')

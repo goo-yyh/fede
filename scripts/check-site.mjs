@@ -53,16 +53,106 @@ const noOverflow = async (page) =>
     'Overflow: ' + page.url(),
   );
 
-async function runChecks(page, lesson) {
-  console.log('browser checks', page.url(), page.viewportSize().width);
-  await page.click('#run');
-  const sandbox = page.frameLocator('#stage iframe');
-  assert.equal(await page.locator('#stage iframe').getAttribute('sandbox'), 'allow-scripts');
-  await assertPreview(sandbox, lesson.checks);
-  await page.click('#restart');
-  await sandbox.locator('body').waitFor({ state: 'attached' });
-  await page.click('#stop');
-  assert.equal(await page.locator('iframe').count(), 0);
+const activeFile = (root) => root.locator('.file:visible').getAttribute('data-file');
+const ready = (page) => page.locator('html.interactive').waitFor({ state: 'attached' });
+
+async function checkSource(root, lesson) {
+  const rendered = await root.locator('.file').evaluateAll((els) =>
+    els.map((el) => ({
+      path: el.dataset.file,
+      content: [...el.querySelectorAll('.line')].map((line) => line.textContent).join('\n') + '\n',
+    })),
+  );
+  const expected = lesson.files.map(({ path, content }) => ({ path, content }));
+  const byPath = (a, b) => a.path.localeCompare(b.path);
+  assert.deepEqual(rendered.sort(byPath), expected.sort(byPath));
+  const paths = await root
+    .locator('.tree .file-link')
+    .evaluateAll((els) => els.map((el) => el.dataset.path));
+  assert.deepEqual(paths.sort(), lesson.files.map((file) => file.path).sort());
+}
+
+async function checkWorkspace(root, lesson, lang) {
+  const heading = root.locator('.question h1, .question h2 a');
+  assert.equal((await heading.textContent()).trim(), lesson[lang].title);
+  assert.equal(await root.locator('.question p, .prose, .focus, .sources').count(), 0);
+  const tree = root.locator('.tree');
+  assert.ok(await tree.isVisible(), 'Show project files on first render');
+  const title = await heading.boundingBox();
+  assert.ok((await tree.boundingBox()).y >= title.y + title.height - 1, 'Files follow the question');
+  assert.equal(await root.locator('.file:visible').count(), 1);
+  const viewport = await root.locator('.file:visible pre').boundingBox();
+  assert.ok(viewport.height > 200 && viewport.y < 420, 'Show the code without an empty first screen');
+  const initial = lesson.sections[lang][0].body.match(/^\{\{code:([^:]+):/m)?.[1];
+  if (initial) assert.equal(await activeFile(root), initial, 'First solution file opens by default');
+  assert.equal(await root.locator('.file:visible .hot').count(), 0);
+  await checkSource(root, lesson);
+}
+
+async function switchFile(root) {
+  const previous = await activeFile(root);
+  const links = root.locator('.file-link:visible');
+  const index = await links.evaluateAll(
+    (els, old) => els.findIndex((el) => el.dataset.path !== old),
+    previous,
+  );
+  assert.ok(index >= 0, 'Expected a second selectable file');
+  const link = links.nth(index);
+  const path = await link.getAttribute('data-path');
+  await link.click();
+  assert.equal(await activeFile(root), path);
+  assert.equal(await root.locator('.file-link[aria-current="true"]').getAttribute('data-path'), path);
+  return path;
+}
+
+async function checkCopy(root, lesson, prefix = '') {
+  const file = await activeFile(root);
+  await root.page().evaluate(() => {
+    window.copiedSource = null;
+  });
+  await root.locator('#' + prefix + 'copy').click();
+  assert.equal(
+    await root.page().evaluate(() => window.copiedSource),
+    lesson.files.find((f) => f.path === file).content,
+  );
+}
+
+async function checkResult(root, lesson, prefix = '') {
+  const file = await activeFile(root);
+  const button = (name) => root.locator('#' + prefix + name);
+  if (lesson.mode === 'browser') {
+    console.log('browser checks', root.page().url(), root.page().viewportSize().width);
+    await button('run').click();
+    const frame = button('stage').locator('iframe');
+    await frame.waitFor();
+    assert.ok((await frame.boundingBox()).height > 100);
+    assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts');
+    await assertPreview(frame.contentFrame(), lesson.checks);
+    await button('restart').click();
+    await frame.contentFrame().locator('body').waitFor({ state: 'attached' });
+  } else {
+    assert.equal(await button('run').isVisible(), false);
+    await root.locator('.show-result').click();
+    assert.ok(await button('output').isVisible());
+    if (lesson.track === 'be') assert.equal(await button('output').textContent(), lesson.output);
+  }
+  await button('stop').click();
+  assert.equal(await root.locator('iframe').count(), 0);
+  assert.equal(await activeFile(root), file);
+}
+
+async function checkHighlight(root, path, lines) {
+  assert.equal(await activeFile(root), path);
+  const rows = root.locator('.file:visible .hot');
+  assert.deepEqual(await rows.evaluateAll((els) => els.map((el) => Number(el.dataset.n))), lines);
+  assert.ok(
+    await rows.first().evaluate((row) => {
+      const pre = row.closest('pre').getBoundingClientRect();
+      const box = row.getBoundingClientRect();
+      return box.top >= pre.top - 1 && box.top < pre.bottom;
+    }),
+    'First highlighted line must be within the code viewport',
+  );
 }
 try {
   let origin = 'https://fede.day';
@@ -114,30 +204,6 @@ try {
       },
     }),
   );
-  async function checkCopy(lesson) {
-    const file = await page.locator('.file:visible').getAttribute('data-file');
-    await page.evaluate(() => {
-      window.copiedSource = null;
-    });
-    await page.click('#copy');
-    assert.equal(
-      await page.evaluate(() => window.copiedSource),
-      lesson.files.find((f) => f.path === file).content,
-    );
-  }
-  async function checkLine() {
-    assert.ok(
-      await page
-        .locator('.file:visible .hot')
-        .first()
-        .evaluate((row) => {
-          const pre = row.closest('pre').getBoundingClientRect();
-          const box = row.getBoundingClientRect();
-          return box.top >= pre.top - 1 && box.bottom <= pre.bottom + 1;
-        }),
-      'First highlighted line must be within the code viewport',
-    );
-  }
   page.on('pageerror', (e) => errors.push(e.message));
   if (live)
     await page.route('**/_vercel/insights/**', (r) =>
@@ -163,12 +229,20 @@ try {
     );
   }
   const primary = lessons.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 2);
+  const front = primary.find((lesson) => lesson.track === 'fe');
+  const back = primary.find((lesson) => lesson.track === 'be');
+  const fe = page.locator('#panel-fe');
+  const be = page.locator('#panel-be');
+  const reader = page.locator('.reader');
+  const desktop = { width: 1350, height: 810 };
+  const mobile = { width: 375, height: 790 };
+
   for (const lang of ['zh', 'en']) {
-    await page.goto(origin + '/' + lang + '/');
+    const home = origin + '/' + lang + '/';
+    const other = lang === 'zh' ? 'en' : 'zh';
+    await page.goto(home);
+    await ready(page);
     await noOverflow(page);
-    await page.locator('html.interactive').waitFor({ state: 'attached' });
-    const fe = page.locator('#panel-fe'),
-      be = page.locator('#panel-be');
     assert.equal(await page.locator('[data-panel]:visible').count(), 2);
     assert.ok((await fe.boundingBox()).x < (await be.boundingBox()).x);
     assert.ok((await page.locator('.mast').boundingBox()).y < -30);
@@ -181,33 +255,38 @@ try {
     );
     for (const lesson of primary) {
       const column = page.locator('#panel-' + lesson.track);
-      assert.equal(await column.locator('.question h2').textContent(), lesson[lang].title);
-      assert.ok(await column.locator('.prose p').count());
-      assert.equal(await column.locator('.file').count(), lesson.files.length);
+      await checkWorkspace(column, lesson, lang);
+      const path = '/' + lang + '/' + lesson.date + '/' + lesson.track + '/';
+      assert.equal(await column.locator('.question h2 a').getAttribute('href'), path);
     }
-    await fe.locator('.story').evaluate((el) => (el.scrollTop = 400));
-    assert.equal(await be.locator('.story').evaluate((el) => el.scrollTop), 0);
-    await fe.locator('.jump').first().click();
-    await checkLine();
-    const selectedFile = await page.inputValue('#fe-file-picker');
+    const initialBack = await activeFile(be);
+    const chosenFront = await switchFile(fe);
+    assert.equal(await activeFile(be), initialBack);
+    const wrap = fe.locator('.wrap');
+    assert.equal(await wrap.getAttribute('aria-pressed'), 'true');
+    await wrap.click();
+    assert.equal(await wrap.getAttribute('aria-pressed'), 'false');
+    await checkCopy(fe, front, 'fe-');
+    await wrap.click();
+    assert.equal(await wrap.getAttribute('aria-pressed'), 'true');
+    await fe.locator('.toggle-tree').click();
+    assert.equal(await fe.locator('.tree').isVisible(), false);
+    assert.ok(await be.locator('.tree').isVisible());
+    await fe.locator('.toggle-tree').click();
+    assert.ok(await fe.locator('.tree').isVisible());
     await be.locator('.collapse').click();
     assert.equal(await be.isVisible(), false);
-    assert.ok((await fe.boundingBox()).width >= page.viewportSize().width - 1);
-    assert.equal(await page.inputValue('#fe-file-picker'), selectedFile);
+    assert.ok((await fe.boundingBox()).width >= desktop.width - 1);
+    assert.equal(await activeFile(fe), chosenFront);
     await fe.locator('.restore').click();
-    await fe.locator('.code-toggle').click();
-    const top = await fe.locator('.story').evaluate((el) => el.scrollTop);
     await fe.locator('.collapse').click();
     assert.equal(await fe.isVisible(), false);
-    await be.locator('.code-toggle').click();
-    await be.locator('.file-link').last().click();
-    assert.equal(await page.inputValue('#fe-file-picker'), selectedFile);
+    assert.ok((await be.boundingBox()).width >= desktop.width - 1);
+    const chosenBack = await switchFile(be);
+    await checkResult(be, back, 'be-');
     await be.locator('.restore').click();
-    assert.ok(
-      Math.abs((await fe.locator('.story').evaluate((el) => el.scrollTop)) - top) <= 2,
-      'Restore scroll position',
-    );
-    await be.locator('.code-toggle').click();
+    assert.equal(await activeFile(fe), chosenFront);
+    assert.equal(await activeFile(be), chosenBack);
     await revealNav();
     await page.mouse.move(150, 220);
     await page.waitForFunction(
@@ -216,115 +295,90 @@ try {
     await revealNav();
     await page.click('nav a[href*="archive"]');
     await page.locator('#date-picker').waitFor();
-    assert.equal(await page.inputValue('#date-picker select[name=date]'), primary[0].date);
-    assert.equal(await page.locator('[data-panel]:visible').count(), 2);
+    await ready(page);
+    assert.equal(await page.inputValue('#date-picker select[name=date]'), front.date);
+    await checkWorkspace(fe, front, lang);
+    await checkWorkspace(be, back, lang);
+    const tags = page.locator('#date-picker select[name=tag]');
+    await tags.selectOption(back.tags[0]);
     await fe.locator('.collapse').click();
     await page.reload();
     await be.locator('.restore').waitFor();
     assert.equal(await fe.isVisible(), false);
+    assert.equal(await tags.inputValue(), back.tags[0]);
+    await tags.selectOption('');
     await be.locator('.restore').click();
-    await page.setViewportSize({ width: 375, height: 790 });
-    await be.locator('.switcher').waitFor();
-    await be.locator('[data-show=fe]').click();
+    await page.setViewportSize(mobile);
+    await page.locator('[data-panel]:visible [data-show=be]').click();
     await noOverflow(page);
-    await fe.locator('[data-show=be]').click();
-    await be.locator('.code-toggle').click();
-    await be.locator('.chooser select').waitFor();
+    await checkWorkspace(be, back, lang);
+    await switchFile(be);
+    await checkCopy(be, back, 'be-');
     await be.locator('[data-show=fe]').click();
-    const front = primary.find((e) => e.track === 'fe');
+    await checkWorkspace(fe, front, lang);
+    await switchFile(fe);
+    await checkResult(fe, front, 'fe-');
     if (front.mode === 'browser') {
-      await fe.locator('.preview').click();
+      await page.click('#fe-run');
       await fe.locator('iframe').waitFor();
-      assert.ok((await fe.locator('iframe').boundingBox()).height > 100);
-      await assertPreview(page.frameLocator('#fe-stage iframe'), front.checks);
       await fe.locator('[data-show=be]').click();
       assert.equal(await page.locator('iframe').count(), 0);
     }
     await noOverflow(page);
-    await page.setViewportSize({ width: 1350, height: 810 });
+    await page.setViewportSize(desktop);
     for (const lesson of primary) {
-      const path = '/' + lang + '/' + lesson.date + '/' + lesson.track + '/';
-      await page.goto(origin + path);
-      await page.locator('html.interactive').waitFor({ state: 'attached' });
+      const path = home + lesson.date + '/' + lesson.track + '/';
+      await page.goto(path);
+      await ready(page);
       await noOverflow(page);
-      assert.equal(await page.locator('h1').innerText(), lesson[lang].title);
+      await checkWorkspace(reader, lesson, lang);
       assert.ok(llms.includes(lesson[lang].title));
-      const rendered = await page.locator('.file').evaluateAll((els) =>
-        els.map((el) => ({
-          path: el.dataset.file,
-          content: [...el.querySelectorAll('.line')].map((line) => line.textContent).join('\n') + '\n',
-        })),
-      );
-      assert.deepEqual(
-        rendered,
-        lesson.files.map(({ path, content }) => ({ path, content })),
-        path,
-      );
-      await page.locator('.file-link').last().click();
-      assert.equal(await page.locator('.file:visible').count(), 1);
-      await checkCopy(lesson);
-      const link = page.locator('.jump').last();
-      await link.click();
-      const src = await link.getAttribute('data-path');
-      assert.equal(await page.locator('.file:visible').getAttribute('data-file'), src);
-      assert.ok((await page.locator('.file:visible .hot').count()) > 0);
-      const chapter = await link.evaluate((el) => {
-        const section = el.closest('[data-chapter]');
-        section.scrollIntoView();
-        return section.id;
-      });
-      const lines = new URL(page.url()).searchParams.get('lines');
+      const file = await switchFile(reader);
+      await checkCopy(reader, lesson);
+      const count = await reader.locator('.file:visible .line').count();
+      const lines = count > 1 ? [count - 1, count] : [1];
+      const range = lines[0] + '-' + count;
+      await page.goto(path + '?' + new URLSearchParams({ file, lines: range }));
+      await ready(page);
+      await checkHighlight(reader, file, lines);
       await revealNav();
-      await page.getByRole('link', { name: lang === 'zh' ? 'EN' : '中文', exact: true }).click();
-      await page.locator('html.interactive').waitFor({ state: 'attached' });
-      assert.equal(new URL(page.url()).hash, '#' + chapter);
-      assert.equal(new URL(page.url()).searchParams.get('lines'), lines);
-      await page.waitForFunction(() => {
-        const y = document.querySelector(':target')?.getBoundingClientRect().top;
-        return y >= 63 && y < innerHeight;
-      });
-      assert.equal(await page.locator('.file:visible').getAttribute('data-file'), src);
-      await checkLine();
-      if (lesson.mode === 'browser') await runChecks(page, lesson);
-      else {
-        assert.equal(await page.locator('#run').count(), 0);
-        assert.ok(await page.locator('.native').isVisible());
-      }
-      await page.setViewportSize({ width: 375, height: 790 });
+      await page.click('#locale');
+      await ready(page);
+      assert.equal(
+        new URL(page.url()).pathname,
+        '/' + other + '/' + lesson.date + '/' + lesson.track + '/',
+      );
+      assert.equal(new URL(page.url()).searchParams.get('lines'), range);
+      await checkHighlight(reader, file, lines);
+      await checkResult(reader, lesson);
+      await page.setViewportSize(mobile);
       await noOverflow(page);
-      await page.locator('.jump').first().click();
-      await page.locator('.expanded').waitFor();
-      const selected = await page.inputValue('#file-picker');
-      const highlighted = await page.locator('.file:visible .hot').allTextContents();
-      assert.ok(highlighted.length);
+      assert.ok(await reader.locator('.tree').isVisible());
+      const selected = await switchFile(reader);
       await page.click('#mast-toggle');
       await page.click('#locale');
-      await page.locator('.expanded').waitFor();
-      assert.equal(await page.inputValue('#file-picker'), selected);
-      assert.deepEqual(await page.locator('.file:visible .hot').allTextContents(), highlighted);
-      await checkLine();
-      await checkCopy(lesson);
+      await ready(page);
+      assert.equal(new URL(page.url()).pathname, new URL(path).pathname);
+      assert.equal(await activeFile(reader), selected);
+      assert.equal(await reader.locator('.file:visible .hot').count(), 0);
+      await checkCopy(reader, lesson);
       await noOverflow(page);
-      if (lesson.mode === 'browser') await runChecks(page, lesson);
-      await page.click('#exit');
-      assert.equal(await page.locator('.workspace:visible').count(), 0);
-      await page.setViewportSize({ width: 1350, height: 810 });
+      await checkResult(reader, lesson);
+      await page.setViewportSize(desktop);
     }
   }
-  const plain = await browser.newPage({
-    javaScriptEnabled: false,
-    viewport: { width: 375, height: 800 },
-  });
-  await plain.goto(origin + '/zh/' + primary[0].date + '/fe/');
+  const plain = await browser.newPage({ javaScriptEnabled: false, viewport: mobile });
+  await plain.goto(origin + '/zh/' + front.date + '/fe/');
   await noOverflow(plain);
-  assert.ok((await plain.locator('.file:visible').count()) >= 2);
+  await checkSource(plain.locator('.reader'), front);
+  assert.equal(await plain.locator('.file:visible').count(), front.files.length);
   await plain.close();
-  if (primary.some((e) => e.tags.includes('MediaSource'))) {
+  if (front.tags.includes('MediaSource')) {
     await page.addInitScript(() => Object.defineProperty(window, 'MediaSource', { value: undefined }));
-    await page.goto(origin + '/zh/' + primary[0].date + '/fe/');
-    await page.locator('html.interactive').waitFor({ state: 'attached' });
+    await page.goto(origin + '/zh/' + front.date + '/fe/');
+    await ready(page);
     assert.equal(await page.locator('#run').isVisible(), false);
-    assert.ok(await page.locator('.native').isVisible());
+    assert.ok(await page.locator('.show-result').isVisible());
   }
   if (!live) {
     for (const [runtime, content] of [

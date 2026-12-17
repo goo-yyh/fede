@@ -13,13 +13,13 @@ const archive = Astro.slots.has('default');
 ---
 
 <h1 class="visually-hidden">
-  {lang === 'zh' ? '每日技术精读 · 前端与 Rust 后端' : 'Daily frontend and Rust readings'} · {fe?.date}
+  {lang === 'zh' ? '前端与 Rust 后端每日两题' : 'Daily frontend and Rust problems'} · {fe?.date}
 </h1>
 <slot />
 {fe && be ? (
   <div class="panels">
-    <Lesson lang={lang} entry={fe} paired={be} desk archive={archive} />
-    <Lesson lang={lang} entry={be} paired={fe} desk archive={archive} />
+    <Lesson lang={lang} entry={fe} desk archive={archive} />
+    <Lesson lang={lang} entry={be} desk archive={archive} />
   </div>
 ) : (
   <p>{lang === 'zh' ? '首期正在准备中。' : 'The first edition is in preparation.'}</p>

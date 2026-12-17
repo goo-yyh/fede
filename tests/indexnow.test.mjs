@@ -163,7 +163,8 @@ test('generated endpoints agree on bilingual canonical URLs, escape XML and omit
   assert.equal(sitemap.match(/hreflang="x-default"/g)?.length, pages.length);
   assert.ok(robots.includes('Sitemap: ' + origin + '/sitemap.xml'));
   assert.ok(short.startsWith('# fede.day'));
-  assert.ok(full.includes('src.txt#L1-L1'));
+  assert.ok(full.includes('#### `src.txt`'));
+  assert.doesNotMatch(full, /### 来源|### Intro|### 验证结果|focus|<summary>/);
   assert.doesNotMatch(raw, /2026-01-03|2999-01-01|@@ file|\{\{code:/);
   for (const [lang, feed] of [
     ['zh', zh],
