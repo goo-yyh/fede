@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "fe",
-  "revision": 3,
+  "revision": 4,
   "types": [
     "最新技术",
     "工程实现"
@@ -144,14 +144,14 @@
     "player.js:17-26": "fc5d6e1f94f935f5",
     "player.js:43-64": "f377f5fb4a526264",
     "player.js:7-15": "10b50238a6260453",
-    "state.css:1-18": "2a47052c3c1e712a"
+    "state.css:1-23": "21cfd7c7dbb5d90c"
   }
 }
 ---
 
 @@ zh solution
 ### 实现
-{{code:state.css:1-18}}
+{{code:state.css:1-23}}
 {{code:index.html:2-9}}
 {{code:player.js:7-15}}
 {{code:player.js:17-26}}
@@ -159,7 +159,7 @@
 
 @@ en solution
 ### Implementation
-{{code:state.css:1-18}}
+{{code:state.css:1-23}}
 {{code:index.html:2-9}}
 {{code:player.js:7-15}}
 {{code:player.js:17-26}}
@@ -185,8 +185,13 @@
 </main>
 
 @@ file state.css css
-#badge span { display: none; }
-#badge .fallback { display: inline; }
+#badge span {
+  display: none;
+}
+
+#badge .fallback {
+  display: inline;
+}
 
 @supports selector(video:playing:buffering:stalled)
       and selector(video:paused) {
@@ -204,20 +209,84 @@
   }
 }
 
-body { margin: 0; font: 14px/1.5 system-ui; background: #fff; color: #162423; }
-main { margin: 12px; position: relative; }
-video { display: block; width: 100%; height: 98px; background: #142826; border-radius: 9px; }
-#badge { position: absolute; top: 10px; left: 10px; font: 600 12px/1.5 system-ui; }
-#badge span { padding: 4px 10px; background: white; border-radius: 20px; }
-#badge .active { background: #8df2c0; }
-#badge .buffering { background: #ffe29a; }
-div { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
-button { flex: auto; padding: 8px 5px; font-size: 12px; color: inherit;
-  background: #edf3f1; border: 1px solid #d2e2dc; border-radius: 6px; cursor: pointer; }
-button:hover { background: #d7e8e3; }
-button:disabled { opacity: .5; cursor: default; }
-pre { margin: 0; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
-small { color: #aa3725; }
+body {
+  margin: 0;
+  font: 14px/1.5 system-ui;
+  background: #fff;
+  color: #162423;
+}
+
+main {
+  margin: 12px;
+  position: relative;
+}
+
+video {
+  display: block;
+  width: 100%;
+  height: 98px;
+  background: #142826;
+  border-radius: 9px;
+}
+
+#badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  font: 600 12px/1.5 system-ui;
+}
+
+#badge span {
+  padding: 4px 10px;
+  background: white;
+  border-radius: 20px;
+}
+
+#badge .active {
+  background: #8df2c0;
+}
+
+#badge .buffering {
+  background: #ffe29a;
+}
+
+div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+
+button {
+  flex: auto;
+  padding: 8px 5px;
+  font-size: 12px;
+  color: inherit;
+  background: #edf3f1;
+  border: 1px solid #d2e2dc;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #d7e8e3;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+pre {
+  margin: 0;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+small {
+  color: #aa3725;
+}
 
 @@ file player.js javascript
 const video = document.querySelector("video");

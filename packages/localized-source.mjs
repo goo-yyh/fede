@@ -11,6 +11,22 @@ function failure(path, line, reason) {
   throw new Error(`localized comments: ${path}:${line} ${reason}`);
 }
 
+// Inspect grammar tokens so delimiters in quoted values, URLs and comments stay literal.
+function checkCssLines(path, rows) {
+  for (const [index, row] of rows.entries()) {
+    const parts = row.filter(({ content }) => content.trim());
+    for (const [i, { content, scopes }] of parts.entries()) {
+      if (!scopes.at(-1)?.scopeName.startsWith('punctuation.')) continue;
+      const packed = (content === '{' || content === ';') && i !== parts.length - 1;
+      if (packed || (content === '}' && parts.length !== 1)) {
+        throw new Error(
+          `CSS layout: ${path}:${index + 1} put each declaration and closing brace on its own line`,
+        );
+      }
+    }
+  }
+}
+
 // Localize only complete, explicitly marked comment lines. Strings, identifiers,
 // line endings and indentation in the rest of the program stay intact.
 function project(file, lang) {
@@ -28,9 +44,10 @@ function project(file, lang) {
   if (!delimiters) return { content, pairs: 0 };
   const [start, end] = delimiters;
   const lines = content.split('\n');
-  const comments = sourceTokens(file, true).map((row) =>
+  const rows = sourceTokens(file, true).map((row) => row.flatMap((t) => t.explanation));
+  if (language === 'css') checkCssLines(path, rows);
+  const comments = rows.map((row) =>
     row
-      .flatMap((t) => t.explanation)
       .filter((part) => part.scopes.some((scope) => scope.scopeName.startsWith('comment.')))
       .map((part) => part.content)
       .join('')

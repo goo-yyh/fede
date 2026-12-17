@@ -6,6 +6,8 @@
 
 关键取舍只写在对应实现旁。每处自然语言注释独占相邻两行，缩进相同，先 `[zh]` 中文再 `[en]` 英文。写法见 [文件契约](../.agents/skills/fede-daily/references/contract.md)。中文页面只显示和复制中文注释，英文页面只显示和复制英文注释。标记本身不显示。
 
+CSS 每条声明独占一行，每层缩进两个空格，右花括号单独成行，规则之间空一行。先整理源码排版，再按最终行号核对两种语言的行段标记。
+
 ## 开始前
 
 - 使用 macOS 或隔离的 Linux 执行环境。准备 Node.js 24、npm、Rust 1.96.0 及其 rustfmt 和 Clippy、Google Chrome。首次运行先安装站点依赖。若使用 Playwright 自带的 Chromium，设置 `FEBE_BROWSER=chromium`。

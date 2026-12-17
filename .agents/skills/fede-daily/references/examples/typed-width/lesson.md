@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "fe",
-  "revision": 3,
+  "revision": 4,
   "types": [
     "最新技术",
     "底层原理"
@@ -83,7 +83,7 @@
   ],
   "output": "",
   "excerpts": {
-    "demo.css:4-7": "4981c7ee1a648532",
+    "demo.css:23-38": "403c005e47d31c74",
     "demo.js:5-14": "fa13bd49b6ba43d0"
   }
 }
@@ -91,12 +91,12 @@
 @@ zh solution
 ### 代码
 {{code:demo.js:5-14}}
-{{code:demo.css:4-7}}
+{{code:demo.css:23-38}}
 
 @@ en solution
 ### Code
 {{code:demo.js:5-14}}
-{{code:demo.css:4-7}}
+{{code:demo.css:23-38}}
 
 @@ file index.html html
 <div id="track"><div id="meter"></div></div>
@@ -104,13 +104,44 @@
 <button id="resize">Resize · 改变父宽度</button>
 
 @@ file demo.css css
-body { font: 1rem/1.5 system-ui; margin: 1rem; color: #18222e; background: white; }
-button { padding: .45rem .8rem; border: 1px solid #8798b3; border-radius: .5rem; background: #f7faff; cursor: pointer; }
-output { display: block; margin: .8rem 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-#track { width: 200px; background: #e0e8ee; }
-#track.narrow { width: 160px; }
-#meter { width: 50%; height: 32px; background: #03675d;
-  transform-origin: left; transform: scaleX(1.5); }
+body {
+  font: 1rem/1.5 system-ui;
+  margin: 1rem;
+  color: #18222e;
+  background: white;
+}
+
+button {
+  padding: 0.45rem 0.8rem;
+  border: 1px solid #8798b3;
+  border-radius: 0.5rem;
+  background: #f7faff;
+  cursor: pointer;
+}
+
+output {
+  display: block;
+  margin: 0.8rem 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+#track {
+  width: 200px;
+  background: #e0e8ee;
+}
+
+#track.narrow {
+  width: 160px;
+}
+
+#meter {
+  width: 50%;
+  height: 32px;
+  background: #03675d;
+  transform-origin: left;
+  transform: scaleX(1.5);
+}
 
 @@ file demo.js javascript
 const track = document.querySelector("#track");

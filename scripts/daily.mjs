@@ -242,7 +242,7 @@ function prompt(root, task, track) {
 解题思路只写在关键代码旁。每处自然语言注释都用相邻、同缩进的两行，先 [zh] 后 [en]。例如 JS 和 Rust 用 // [zh] 中文 和 // [en] English，其他语言按文件契约。中文页面只显示中文注释，英文页面只显示英文注释。
 lesson 字段是完整 lesson.md 原文。--- 包围的 JSON 头之后，每种语言只留一节，节内只有一个短标题和行段标记。两组标记相同，第一处指向关键实现。随后直接给出全部逻辑文件。
 一手 HTTPS 来源保存在 JSON 头的 sources 中，事件日不晚于 ${task.date}，accessed 记录本次查阅日期 ${today()}。只填写可断言的预期结果，不杜撰实测数据。省略 excerpts，由控制器计算并负责还原、验证和清理。
-${track === 'be' ? 'Rust 1.96.0，edition 2024，纯标准库。提供真实断言和测试，代码符合 rustfmt 和 clippy，cargoToml 与 cargoLock 为两个完整文件原文。' : '采用题目契约中列出的前端方式，沙箱无外网。至少一个交互和一个可证伪的结果断言，cargoToml 和 cargoLock 均为空字符串。'}
+${track === 'be' ? 'Rust 1.96.0，edition 2024，纯标准库。提供真实断言和测试，代码符合 rustfmt 和 clippy，cargoToml 与 cargoLock 为两个完整文件原文。' : '采用题目契约中列出的前端方式，沙箱无外网。CSS 每条声明独占一行，每层缩进两个空格，右花括号单独成行，规则之间空一行。至少一个交互和一个可证伪的结果断言，cargoToml 和 cargoLock 均为空字符串。'}
 建议检索词
 ${task.queries[track].join('\n')}
 最近同方向内容，仅供避免重复
@@ -379,6 +379,8 @@ function checkGeneratedLayout(lesson) {
 // Only controller-owned categories and the previous generated task can
 // return to the editor. Never forward process diagnostics, logs or paths.
 function retryReason(message) {
+  if (/^CSS layout:/.test(message))
+    return 'CSS 每条声明和右花括号都要独占一行，分行后同步校对中英文引用行号';
   if (/^localized comments:/.test(message))
     return '代码注释须用当前语言的注释语法，每处相邻两行同缩进，先 [zh] 中文再 [en] 英文';
   if (/^(zh|en)\.summary:/.test(message))

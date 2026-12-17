@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "fe",
-  "revision": 3,
+  "revision": 4,
   "types": [
     "底层原理",
     "工程实现"
@@ -90,10 +90,29 @@
 <output id="result" aria-live="polite"></output>
 
 @@ file demo.css css
-body { font: 1rem/1.5 system-ui; margin: 1rem; color: #18222e; background: white; }
-button { padding: .45rem .8rem; border: 1px solid #8798b3; border-radius: .5rem; background: #f7faff; cursor: pointer; }
-output { display: block; margin: .8rem 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-output { border-inline-start: 3px solid teal; padding-inline-start: .8rem; }
+body {
+  font: 1rem/1.5 system-ui;
+  margin: 1rem;
+  color: #18222e;
+  background: white;
+}
+
+button {
+  padding: 0.45rem 0.8rem;
+  border: 1px solid #8798b3;
+  border-radius: 0.5rem;
+  background: #f7faff;
+  cursor: pointer;
+}
+
+output {
+  display: block;
+  margin: 0.8rem 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  border-inline-start: 3px solid teal;
+  padding-inline-start: 0.8rem;
+}
 
 @@ file demo.js javascript
 const result = document.querySelector("#result");

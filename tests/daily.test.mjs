@@ -69,6 +69,8 @@ test('offline editor double checks the search receipt, repair bound and restrict
   const file = '.agents/skills/fede-daily/references/examples/stream-break/lesson.md';
   const lesson = readFileSync(file, 'utf8');
   const prose = lesson.replace(/^### .+$/m, '$&\nHere is the detailed explanation.');
+  const packedCss = lesson.replace('body {\n  font:', 'body { font:');
+  assert.notEqual(packedCss, lesson);
   const missingTranslation = lesson.replace(/^ *\/\/ \[en\] .+$/m, '');
   const shortPrompt = withDescription(lesson, 'en', 'Read the stream.');
   const badRange = lesson.replaceAll(/-\d+}}/g, '-999999}}');
@@ -107,6 +109,9 @@ console.log(JSON.stringify({type:'item.completed',item:{type:${JSON.stringify(se
     await assert.rejects(run('--track', 'fe'), /one code-only section/);
     clean();
     // Distinct second errors confirm each defect sent the editor through one repair attempt.
+    install(true, packedCss, missingTranslation);
+    await assert.rejects(run('--track', 'fe'), /localized comments/);
+    clean();
     install(true, missingTranslation, shortPrompt);
     await assert.rejects(run('--track', 'fe'), /en\.summary/);
     clean();

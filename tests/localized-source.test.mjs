@@ -49,3 +49,24 @@ test('reject missing, unlabelled, misplaced or mismatched comments even after a 
   ])
     assert.throws(() => validateLocalizedLesson(lesson(bad)), /localized comments: lib.js/);
 });
+
+test('CSS declarations and closing braces use real line breaks, including nested rules', () => {
+  const css = (body) => '@@ file demo.css css\n/* [zh] 标签。 */\n/* [en] Badge. */\n' + body;
+  const block = `@supports selector(video:playing) {
+  video:is(:paused, :playing) + #badge .fallback {
+    display: none;
+    content: ";{}";
+    background: url(data:text/plain;a);
+  }
+}
+`;
+  validateLocalizedLesson(css(block));
+  for (const packed of [
+    'body { margin: 0; }',
+    'body { margin: 0;\n}',
+    'body {\n  margin: 0; color: red;\n}',
+    'body {\n  margin: 0; }',
+    block.replace('  }\n}', '  }}'),
+  ])
+    assert.throws(() => validateLocalizedLesson(css(packed)), /CSS layout: demo\.css:/);
+});
