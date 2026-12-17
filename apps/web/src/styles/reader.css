@@ -21,7 +21,7 @@ body.desk,
   --tint: color-mix(in srgb, var(--accent) 8%, white);
   --inset: clamp(18px, 2.1vw, 36px);
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   background: white;
 }
 .panel-bar,
@@ -35,7 +35,7 @@ body.desk,
   align-items: center;
 }
 .panel-bar {
-  padding: 17px var(--inset) 0;
+  padding: 13px var(--inset);
   white-space: nowrap;
   gap: 16px;
 }
@@ -96,39 +96,33 @@ body.desk,
 }
 .question {
   container-type: inline-size;
-  padding: 13px var(--inset) 18px;
+  padding: clamp(18px, 4cqi, 36px);
   overflow-wrap: anywhere;
   text-wrap: pretty;
+  outline-offset: -2px;
 }
 .question h2 {
-  font-size: clamp(17px, 2.9cqi, 19px);
+  max-width: 48em;
+  font-size: clamp(18px, 4.5cqi, 22px);
   line-height: 1.45;
   font-weight: 660;
   letter-spacing: -0.018em;
 }
 .question dl {
-  max-width: 68em;
-  margin: 10px 0 0;
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 8px 14px;
-  font-size: clamp(14px, 2.35cqi, 15px);
-  line-height: 1.65;
+  max-width: 64ch;
+  margin: 1.4em 0 0;
+  font-size: clamp(14px, 3.4cqi, 16px);
+  line-height: 1.75;
   color: #494845;
 }
-.question dl > div {
-  display: grid;
-  grid-template-columns: subgrid;
-  grid-column: 1 / -1;
-  align-items: baseline;
-}
 .question dt {
+  margin-bottom: 0.4em;
   color: var(--ink);
-  font-size: 13px;
+  font-size: 0.94em;
   font-weight: 650;
 }
-.question dl > div + div dt {
-  color: var(--accent);
+.question dl > div + div {
+  margin-top: 1.35em;
 }
 .question dd {
   margin: 0;
@@ -136,10 +130,9 @@ body.desk,
 .question ol {
   margin: 0;
   padding-inline-start: 1.55em;
-  line-height: 1.5;
 }
 .question li + li {
-  margin-block-start: 3px;
+  margin-block-start: 0.5em;
 }
 .question li::marker {
   color: var(--accent);
@@ -148,23 +141,6 @@ body.desk,
 }
 .question li:lang(zh)::marker {
   content: counter(list-item) '、';
-}
-@container (max-width: 540px) {
-  .question dl {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .question dl > div {
-    display: block;
-  }
-  .question dl > div:first-child :is(dt, dd) {
-    display: inline;
-  }
-  .question dt {
-    margin-right: 0.55em;
-  }
-  .question ol {
-    margin-block-start: 3px;
-  }
 }
 .workspace {
   position: relative;
@@ -222,6 +198,7 @@ details:not([open]) summary svg:first-child {
   transform: rotate(-90deg);
 }
 .tree,
+.interactive .question,
 .file pre,
 .output {
   scrollbar-width: thin;
@@ -267,6 +244,12 @@ details:not([open]) summary svg:first-child {
   margin: 0 0 4px 9px;
   padding-left: 3px;
 }
+.file-link[data-kind='markdown'] {
+  margin-bottom: 5px;
+}
+.file-link[data-kind='markdown'] svg {
+  color: var(--accent);
+}
 .file-link span {
   overflow-wrap: anywhere;
 }
@@ -298,6 +281,7 @@ details:not([open]) summary svg:first-child {
 .tree[hidden] + .file-body {
   grid-column: 1/-1;
 }
+.interactive .question,
 .interactive .file,
 .interactive .file pre {
   height: 100%;
@@ -403,14 +387,11 @@ html:not(.interactive) .editor {
 @media (max-width: 540px), (min-width: 840px) and (max-width: 1080px) {
   .panel-bar {
     gap: 10px;
-    padding-inline: 14px;
+    padding: 10px 14px;
   }
   .panel-bar .meta,
   .panel-bar .collapse span {
     display: none;
-  }
-  .question {
-    padding: 10px 16px 14px;
   }
 }
 @container (max-width:540px) {
@@ -444,14 +425,25 @@ html:not(.interactive) .editor {
     border-style: solid;
     border-color: var(--line);
     padding: 5px 8px;
+    display: flex;
+    align-items: start;
+    flex-wrap: wrap;
+    gap: 2px;
   }
-  .tree > div,
+  .tree > div {
+    display: contents;
+  }
+  .tree > .file-link[data-kind='markdown'] {
+    margin-bottom: 0;
+  }
+  .tree details {
+    order: 1;
+    width: 100%;
+  }
   .tree details > div {
     display: flex;
     flex-wrap: wrap;
     gap: 3px;
-  }
-  .tree details > div {
     margin: 0;
     padding: 0;
     border: none;
@@ -485,12 +477,6 @@ html:not(.interactive) .editor {
 @media (max-width: 540px) and (max-height: 710px) {
   .panel-bar {
     padding-top: 11px;
-  }
-  .question {
-    padding: 8px 14px 11px;
-  }
-  .question dl {
-    line-height: 1.55;
   }
   .tree {
     max-height: 110px;

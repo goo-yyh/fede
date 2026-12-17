@@ -4,6 +4,7 @@ export function workspace(root: HTMLElement) {
     document.getElementById(prefix + id) as T;
   const config = JSON.parse(get('reader-config').textContent!);
   const zh = config.l === 'zh';
+  const question = get('file-question');
   const files = Array.from(root.querySelectorAll<HTMLElement>('[data-file]'));
   const links = Array.from(root.querySelectorAll<HTMLAnchorElement>('.file-link'));
   const tree = get('tree'),
@@ -26,8 +27,21 @@ export function workspace(root: HTMLElement) {
     toast.textContent = text;
     toast.hidden = !text;
   };
-  const original = (file: HTMLElement) =>
+  const sourceText = (file: HTMLElement) =>
     [...file.querySelectorAll('.line')].map((line) => line.textContent).join('\n') + '\n';
+  function questionMarkdown() {
+    const [description, expected] = question.querySelectorAll('dt');
+    const items = [...question.querySelectorAll('li')].map((li, i) => `${i + 1}. ${li.textContent}`);
+    return (
+      [
+        '# ' + question.querySelector('h2')!.textContent,
+        '## ' + description.textContent,
+        question.querySelector('dd')!.textContent,
+        '## ' + expected.textContent,
+        items.join('\n'),
+      ].join('\n\n') + '\n'
+    );
+  }
   function stop() {
     window.clearTimeout(deadline);
     frame?.remove();
@@ -53,7 +67,8 @@ export function workspace(root: HTMLElement) {
     if (!next) return;
     stop();
     active = next;
-    get('path').textContent = path;
+    get('path').textContent = active.dataset.label ?? path;
+    wrap.hidden = active === question;
     const group = links.find((a) => a.dataset.path === path)?.closest('details');
     if (group) group.open = true;
     files.forEach((f) => (f.hidden = f !== next));
@@ -113,7 +128,7 @@ export function workspace(root: HTMLElement) {
   let copiedTimer = 0;
   get('copy').onclick = async () => {
     try {
-      await navigator.clipboard.writeText(original(active));
+      await navigator.clipboard.writeText(active === question ? questionMarkdown() : sourceText(active));
       const label = get('copy').querySelector('span')!;
       label.textContent = zh ? '已复制' : 'Copied';
       clearTimeout(copiedTimer);
@@ -153,11 +168,14 @@ export function workspace(root: HTMLElement) {
             });
       const { buildPreview } = await import('../../../../packages/preview.mjs');
       if (session !== ticket) return;
-      const data = files.map((file) => ({
-        path: file.dataset.file!,
-        language: file.dataset.language!,
-        content: original(file),
-      }));
+      // Only actual source files are part of the runnable project.
+      const data = files
+        .filter((file) => file !== question)
+        .map((file) => ({
+          path: file.dataset.file!,
+          language: file.dataset.language!,
+          content: sourceText(file),
+        }));
       const view = document.createElement('iframe');
       view.title = zh ? '运行预览' : 'Live preview';
       view.sandbox.add('allow-scripts');

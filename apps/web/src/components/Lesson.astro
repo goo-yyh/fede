@@ -27,12 +27,13 @@ const source = e.files.map((file, i) => {
     lines: highlight(localizedSource(file, l)),
   };
 });
-// The first checked range identifies the main solution. All files come from the verified bundle.
-const initial =
+// Prioritize the main solution in the tree without reordering executable files.
+const primary =
   e.sections[l].map((s) => s.body.match(/^\{\{code:([^:]+):/m)?.[1]).find(Boolean) ?? e.entry;
-const dirs = Array.from(new Set(source.map((f) => f.dir))).sort((a, b) =>
-  a && b ? a.localeCompare(b) : b.length - a.length,
-);
+const treeFiles = source.toSorted((a, b) => Number(b.path === primary) - Number(a.path === primary));
+const dirs = [...new Set(treeFiles.map((f) => f.dir))];
+const questionPath = 'question.md';
+const questionName = zh ? '题目.md' : 'Question.md';
 const groupLabel = zh ? '项目文件' : 'Files';
 const wrap = zh ? '自动换行' : 'Wrap lines';
 ---
@@ -44,25 +45,6 @@ const wrap = zh ? '自动换行' : 'Wrap lines';
   aria-label={trackName(e, l)}
 >
   <PanelBar lang={l} entry={e} archive={archive} />
-  <header class="question">
-    <h2>{copy.title}</h2>
-    <dl>
-      <div>
-        <dt>{zh ? '描述' : 'Description'}</dt>
-        <dd>{description}</dd>
-      </div>
-      <div>
-        <dt>{zh ? '预期效果' : 'Expected outcome'}</dt>
-        <dd>
-          <ol>
-            {outcomes.map((outcome) => (
-              <li>{outcome}</li>
-            ))}
-          </ol>
-        </dd>
-      </div>
-    </dl>
-  </header>
   <div class="workspace" id={prefix + 'files'}>
     <div class="editor wrapped">
       <div class="file-tools">
@@ -77,7 +59,7 @@ const wrap = zh ? '自动换行' : 'Wrap lines';
           <Icon name="down" size={13} />
         </button>
         <strong class="current-path" id={prefix + 'path'}>
-          {initial}
+          {questionName}
         </strong>
         <button class="wrap js-only" aria-pressed="true" aria-label={wrap} title={wrap}>
           <Icon name="wrap" size={17} />
@@ -93,8 +75,18 @@ const wrap = zh ? '自动换行' : 'Wrap lines';
         </button>
       </div>
       <nav class="tree" id={prefix + 'tree'} aria-label={groupLabel}>
+        <a
+          href={'#' + prefix + 'file-question'}
+          class="file-link"
+          data-path={questionPath}
+          data-kind="markdown"
+          aria-current="true"
+        >
+          <Icon name="read" size={15} />
+          <span>{questionName}</span>
+        </a>
         {dirs.map((dir) => {
-          const links = source
+          const links = treeFiles
             .filter((file) => file.dir === dir)
             .map((file) => (
               <a
@@ -102,7 +94,6 @@ const wrap = zh ? '自动换行' : 'Wrap lines';
                 class="file-link"
                 data-path={file.path}
                 data-kind={file.language}
-                aria-current={file.path === initial ? 'true' : undefined}
                 title={file.path}
               >
                 <Icon name="file" size={14} />
@@ -124,6 +115,32 @@ const wrap = zh ? '自动换行' : 'Wrap lines';
         })}
       </nav>
       <div class="file-body">
+        <section
+          class="question"
+          id={prefix + 'file-question'}
+          data-file={questionPath}
+          data-label={questionName}
+          aria-labelledby={prefix + 'question-title'}
+          tabindex="0"
+        >
+          <h2 id={prefix + 'question-title'}>{copy.title}</h2>
+          <dl>
+            <div>
+              <dt>{zh ? '描述' : 'Description'}</dt>
+              <dd>{description}</dd>
+            </div>
+            <div>
+              <dt>{zh ? '预期效果' : 'Expected outcome'}</dt>
+              <dd>
+                <ol>
+                  {outcomes.map((outcome) => (
+                    <li>{outcome}</li>
+                  ))}
+                </ol>
+              </dd>
+            </div>
+          </dl>
+        </section>
         {source.map((file) => (
           <section
             class="file"
@@ -148,7 +165,7 @@ const wrap = zh ? '自动换行' : 'Wrap lines';
         {e.mode === 'browser' && <button id={prefix + 'restart'}>{zh ? '重置' : 'Reset'}</button>}
         <button id={prefix + 'stop'}>
           <Icon name="back" size={15} />
-          {zh ? '返回代码' : 'Back to code'}
+          {zh ? '返回' : 'Back'}
         </button>
       </div>
       {e.mode === 'browser' && <div class="stage" id={prefix + 'stage'} hidden></div>}
@@ -165,7 +182,7 @@ const wrap = zh ? '自动换行' : 'Wrap lines';
     id={prefix + 'reader-config'}
     set:html={JSON.stringify({
       l,
-      initial,
+      initial: questionPath,
       runtime: e.runtime ?? 'dom',
       media: e.tags.includes('MediaSource'),
       temporal: e.tags.includes('Temporal'),

@@ -55,7 +55,11 @@ const noOverflow = async (page) =>
     'Overflow: ' + page.url(),
   );
 
-const activeFile = (root) => root.locator('.file:visible').getAttribute('data-file');
+const questionPath = 'question.md';
+const questionName = (lang) => (lang === 'zh' ? '题目.md' : 'Question.md');
+const solutionFile = (lesson, lang) =>
+  lesson.sections[lang][0].body.match(/^\{\{code:([^:]+):/m)?.[1] ?? lesson.entry;
+const activeFile = (root) => root.locator('.file-body [data-file]:visible').getAttribute('data-file');
 const ready = (page) => page.locator('html.interactive').waitFor({ state: 'attached' });
 
 // Check the language choice independently of the source projected by the build.
@@ -92,10 +96,18 @@ async function checkSource(root, lesson, lang) {
   const paths = await root
     .locator('.tree .file-link')
     .evaluateAll((els) => els.map((el) => el.dataset.path));
-  assert.deepEqual(paths.sort(), lesson.files.map((file) => file.path).sort());
+  assert.equal(paths[0], questionPath, 'The question is the first file in the tree');
+  assert.equal(paths[1], solutionFile(lesson, lang), 'The main solution is the first source file');
+  assert.deepEqual(paths.slice(1).sort(), lesson.files.map((file) => file.path).sort());
+  assert.equal(
+    (await root.locator('.tree .file-link').first().textContent()).trim(),
+    questionName(lang),
+  );
 }
 
-async function checkWorkspace(root, lesson, lang) {
+async function checkQuestion(root, lesson, lang) {
+  assert.equal(await root.locator('.question').count(), 1);
+  assert.ok(await root.locator('.file-body section.question[data-file="question.md"]').isVisible());
   const heading = root.locator('.question h2');
   const labels = root.locator('.question dt');
   const blocks = root.locator('.question dd');
@@ -122,12 +134,32 @@ async function checkWorkspace(root, lesson, lang) {
   const description = await blocks.first().boundingBox();
   const expected = await blocks.last().boundingBox();
   assert.ok(expected.y >= description.y + description.height - 1, 'Outcome follows the description');
-  const tree = root.locator('.tree');
-  assert.ok(await tree.isVisible(), 'Show project files on first render');
-  assert.ok(
-    (await tree.boundingBox()).y >= expected.y + expected.height - 1,
-    'Files follow the outcome',
+}
+
+async function checkWorkspace(root, lesson, lang) {
+  await checkQuestion(root, lesson, lang);
+  assert.equal(await activeFile(root), questionPath);
+  assert.equal(await root.locator('.file:visible').count(), 0);
+  assert.equal(await root.locator('.wrap').isVisible(), false);
+  assert.equal(
+    (await root.locator('#' + lesson.track + '-path').textContent()).trim(),
+    questionName(lang),
   );
+  assert.ok(await root.locator('.tree').isVisible(), 'Show project files on first render');
+  assert.equal(
+    await root.locator('.file-link[aria-current="true"]').getAttribute('data-path'),
+    questionPath,
+  );
+  await checkSource(root, lesson, lang);
+}
+
+async function checkCodeViewport(root) {
+  assert.equal(
+    await root.locator('.question').isVisible(),
+    false,
+    'Hide the question while reading a source file',
+  );
+  assert.ok(await root.locator('.wrap').isVisible());
   assert.equal(await root.locator('.file:visible').count(), 1);
   const viewport = await root.locator('.file:visible pre').boundingBox();
   const screen = root.page().viewportSize();
@@ -137,26 +169,45 @@ async function checkWorkspace(root, lesson, lang) {
       (screen.width < 840 || viewport.y < 420),
     'Show the code without an empty first screen',
   );
-  const initial = lesson.sections[lang][0].body.match(/^\{\{code:([^:]+):/m)?.[1];
-  if (initial) assert.equal(await activeFile(root), initial, 'First solution file opens by default');
-  assert.equal(await root.locator('.file:visible .hot').count(), 0);
-  await checkSource(root, lesson, lang);
 }
 
-async function switchFile(root) {
-  const previous = await activeFile(root);
-  const links = root.locator('.file-link:visible');
-  const index = await links.evaluateAll(
-    (els, old) => els.findIndex((el) => el.dataset.path !== old),
-    previous,
-  );
-  assert.ok(index >= 0, 'Expected a second selectable file');
-  const link = links.nth(index);
+async function switchFile(root, target) {
+  const link = root
+    .locator(
+      target
+        ? `.file-link[data-path="${target}"]`
+        : '.file-link:visible:not([data-path="question.md"]):not([aria-current="true"])',
+    )
+    .first();
+  assert.ok(await link.isVisible(), 'Expected another selectable file');
   const path = await link.getAttribute('data-path');
   await link.click();
   assert.equal(await activeFile(root), path);
   assert.equal(await root.locator('.file-link[aria-current="true"]').getAttribute('data-path'), path);
+  const key = await root.getAttribute('data-panel');
+  const params = new URL(root.page().url()).searchParams;
+  assert.equal(params.get(key + '-file'), path);
+  assert.ok(!params.has(key + '-lines'));
+  if (path !== questionPath) {
+    assert.equal((await root.locator('#' + key + '-path').textContent()).trim(), path);
+    await checkCodeViewport(root);
+    assert.equal(await root.locator('.file:visible .hot').count(), 0);
+  }
   return path;
+}
+
+function questionMarkdown(lesson, lang) {
+  const { title, summary } = lesson[lang];
+  const [description, ...outcomes] = questionParts(summary, lang, { legacy: true });
+  return (
+    [
+      '# ' + title,
+      lang === 'zh' ? '## 描述' : '## Description',
+      description,
+      lang === 'zh' ? '## 预期效果' : '## Expected outcome',
+      outcomes.map((line, i) => i + 1 + '. ' + line).join('\n'),
+    ].join('\n\n') + '\n'
+  );
 }
 
 async function checkCopy(root, lesson, lang) {
@@ -167,10 +218,12 @@ async function checkCopy(root, lesson, lang) {
   await root.locator('#' + lesson.track + '-copy').click();
   assert.equal(
     await root.page().evaluate(() => window.copiedSource),
-    localizedSource(
-      lesson.files.find((f) => f.path === file),
-      lang,
-    ).content,
+    file === questionPath
+      ? questionMarkdown(lesson, lang)
+      : localizedSource(
+          lesson.files.find((f) => f.path === file),
+          lang,
+        ).content,
   );
 }
 
@@ -195,6 +248,7 @@ async function checkResult(root, lesson, lang) {
     assert.ok(await button('output').isVisible());
     if (lesson.track === 'be') assert.equal(await button('output').textContent(), lesson.output);
   }
+  assert.equal(await root.locator('.question').isVisible(), false);
   await button('stop').click();
   assert.equal(await root.locator('iframe').count(), 0);
   assert.equal(await activeFile(root), file);
@@ -202,6 +256,7 @@ async function checkResult(root, lesson, lang) {
 
 async function checkHighlight(root, path, lines) {
   assert.equal(await activeFile(root), path);
+  await checkCodeViewport(root);
   const rows = root.locator('.file:visible .hot');
   assert.deepEqual(await rows.evaluateAll((els) => els.map((el) => Number(el.dataset.n))), lines);
   assert.ok(
@@ -324,6 +379,7 @@ try {
       const column = page.locator('#panel-' + lesson.track);
       await checkWorkspace(column, lesson, lang);
       await checkCopy(column, lesson, lang);
+      await checkResult(column, lesson, lang);
       assert.ok(llms.includes(lesson[lang].title));
       const old = home + lesson.date + '/' + lesson.track + '/';
       const legacy = await fetch(old, { redirect: 'manual', signal: AbortSignal.timeout(20000) });
@@ -378,6 +434,15 @@ try {
     assert.equal(await page.inputValue('#date-picker select[name=date]'), front.date);
     await checkWorkspace(fe, front, lang);
     await checkWorkspace(be, back, lang);
+    // Both directions must return to the prompt without leaving a pinned copy above the tree.
+    for (const [column, lesson] of [
+      [fe, front],
+      [be, back],
+    ]) {
+      await switchFile(column);
+      await switchFile(column, questionPath);
+      await checkWorkspace(column, lesson, lang);
+    }
     const tags = page.locator('#date-picker select[name=tag]');
     await tags.selectOption(back.tags[0]);
     await fe.locator('.collapse').click();
@@ -391,10 +456,12 @@ try {
     await page.locator('[data-panel]:visible [data-show=be]').click();
     await noOverflow(page);
     await checkWorkspace(be, back, lang);
+    await checkCopy(be, back, lang);
     await switchFile(be);
     await checkCopy(be, back, lang);
     await be.locator('[data-show=fe]').click();
     await checkWorkspace(fe, front, lang);
+    await checkCopy(fe, front, lang);
     await switchFile(fe);
     await checkResult(fe, front, lang);
     if (front.mode === 'browser') {
@@ -436,6 +503,9 @@ try {
     await page.setViewportSize(mobile);
     await noOverflow(page);
     assert.ok(await fe.locator('.tree').isVisible());
+    await switchFile(fe, questionPath);
+    await checkWorkspace(fe, front, other);
+    assert.equal(new URL(page.url()).searchParams.get('be-lines'), query.get('be-lines'));
     const selectedFront = await switchFile(fe);
     await fe.locator('[data-show=be]').click();
     const selectedBack = await switchFile(be);
@@ -455,6 +525,19 @@ try {
       await noOverflow(page);
       await checkResult(root, lesson, lang);
     }
+    // The URL stores a stable question path even when its visible filename changes.
+    await switchFile(fe, questionPath);
+    await page.click('#mast-toggle');
+    await page.click('#locale');
+    await ready(page);
+    const mixed = new URL(page.url());
+    assert.equal(mixed.pathname, translated.pathname);
+    assert.equal(mixed.searchParams.get('fe-file'), questionPath);
+    assert.equal(mixed.searchParams.get('be-file'), selectedBack);
+    await checkWorkspace(fe, front, other);
+    await checkCopy(fe, front, other);
+    await fe.locator('[data-show=be]').click();
+    assert.equal(await activeFile(be), selectedBack);
     await page.setViewportSize(desktop);
   }
   const plain = await browser.newPage({ javaScriptEnabled: false, viewport: mobile });
@@ -463,6 +546,7 @@ try {
     await noOverflow(plain);
     for (const lesson of primary) {
       const root = plain.locator('#panel-' + lesson.track);
+      await checkQuestion(root, lesson, lang);
       await checkSource(root, lesson, lang);
       assert.equal(await root.locator('.file:visible').count(), lesson.files.length);
     }
