@@ -1,0 +1,28 @@
+---
+import { langs, type Lang, archiveUrl } from '../../../lib/content';
+
+export function getStaticPaths() {
+  return langs.map((lang) => ({ params: { lang } }));
+}
+const lang = Astro.params.lang as Lang;
+const destination = archiveUrl(lang, 1);
+const title = lang === 'zh' ? '历史' : 'History';
+---
+
+<!doctype html>
+<html lang={lang === 'zh' ? 'zh-Hans' : 'en'}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>{title} · fede.day</title>
+    <script is:inline define:vars={{ destination }}>
+      location.replace(destination + location.search + location.hash);
+    </script>
+    <noscript>
+      <meta http-equiv="refresh" content={'0;url=' + destination} />
+    </noscript>
+  </head>
+  <body>
+    <a href={destination}>{title}</a>
+  </body>
+</html>

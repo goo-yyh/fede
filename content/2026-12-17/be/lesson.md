@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "be",
-  "revision": 2,
+  "revision": 3,
   "types": [
     "源码解析",
     "底层原理",
@@ -61,15 +61,15 @@
     }
   ],
   "zh": {
-    "title": "从 Mutex<Option<T>> 取出值，确保解锁后再析构",
-    "summary": "比较四种取值写法，验证析构函数能否重新获取同一把锁。",
+    "title": "让 Rust 在解锁后再析构对象",
+    "summary": "一个对象保存在 Mutex<Option<T>> 中，析构时还需要访问同一把锁。请比较四种取出对象的写法，在 Drop 中用 try_lock() 检查哪些写法会返回 WouldBlock。正确的实现应能在析构时拿到锁并读到 None，重复清理也不会再次析构。",
     "focus": "MutexGuard 的释放时机。",
     "result": "Inline 与 IfLet 析构时仍持锁，Split 与 Scoped 已解锁。",
     "reason": "需原生 Rust。仅验证标准库模型，未运行 Tokio 的 io_uring 驱动。"
   },
   "en": {
-    "title": "Take a value from Mutex<Option<T>> and drop it after unlocking",
-    "summary": "Compare four ways to take a value and test whether its destructor can reacquire the mutex.",
+    "title": "Drop a Rust value after releasing its lock",
+    "summary": "An object held in a Mutex<Option<T>> needs the same lock during destruction. Compare four ways to remove it. Call try_lock() inside Drop to see which return WouldBlock. A correct version must see None under the lock and never drop the object twice, even if called again.",
     "focus": "When the MutexGuard is dropped.",
     "result": "Inline and IfLet hold the lock during drop. Split and Scoped release it first.",
     "reason": "Requires native Rust. Only the standard library model was tested. The Tokio io_uring driver was not run."
@@ -80,8 +80,8 @@
   "checks": [],
   "output": "Inline -> WouldBlock\nIfLet -> WouldBlock\nSplit -> Empty\nScoped -> Empty",
   "excerpts": {
-    "src/lib.rs:14-44": "aedda052990dcad4",
-    "src/observation.rs:18-34": "8e3f41b6fb681c91",
+    "src/lib.rs:14-44": "2ae6e132ba79650a",
+    "src/observation.rs:18-34": "4a18cca2fc9a0a3f",
     "src/observation.rs:36-48": "92cee012b8058f95",
     "tests/boundaries.rs:4-26": "905b2014933af8fc"
   }
@@ -119,26 +119,26 @@ pub enum Case {
 pub fn remove<T>(slot: &Mutex<Option<T>>, case: Case) {
     match case {
         Case::Inline => {
-            // take 移走值，临时守卫活到语句末尾。
-            // The guard outlives the call to drop.
+            // [zh] take 移走值，临时守卫活到语句末尾。
+            // [en] The guard outlives the call to drop.
             drop(slot.lock().unwrap().take());
         }
         Case::IfLet => {
-            // 匹配成功时，守卫覆盖整个分支。
-            // A match keeps the guard through this branch.
+            // [zh] 匹配成功时，守卫覆盖整个分支。
+            // [en] A match keeps the guard through this branch.
             if let Some(value) = slot.lock().unwrap().take() {
                 drop(value);
             }
         }
         Case::Split => {
-            // 这条语句结束时释放临时守卫。
-            // The temporary guard drops at the semicolon.
+            // [zh] 这条语句结束时释放临时守卫。
+            // [en] The temporary guard drops at the semicolon.
             let removed = slot.lock().unwrap().take();
             drop(removed);
         }
         Case::Scoped => {
-            // 只有取出的值离开内层作用域。
-            // Only the value leaves the block.
+            // [zh] 只有取出的值离开内层作用域。
+            // [en] Only the value leaves the block.
             let removed = {
                 let mut guard = slot.lock().unwrap();
                 guard.take()
@@ -169,8 +169,8 @@ struct Item {
 impl Drop for Item {
     fn drop(&mut self) {
         use Observation::*;
-        // 用 try_lock 探测重入，避免等待自己持有的锁。
-        // Probe without waiting on our own lock.
+        // [zh] 用 try_lock 探测重入，避免等待自己持有的锁。
+        // [en] Probe without waiting on our own lock.
         let seen = match self.slot.upgrade() {
             None => OwnerGone,
             Some(slot) => match slot.try_lock() {

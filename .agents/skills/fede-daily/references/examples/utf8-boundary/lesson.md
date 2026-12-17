@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "be",
-  "revision": 2,
+  "revision": 3,
   "types": [
     "工程难题",
     "底层原理"
@@ -36,15 +36,15 @@
     }
   ],
   "zh": {
-    "title": "用 Rust 分块解码 UTF-8，保留跨块字符并替换非法序列",
-    "summary": "分块解码结果应与整段有损解码一致。",
+    "title": "跨块解码 UTF-8 字节流",
+    "summary": "输入按任意字节位置分块，可能把“界”拆开，也可能包含非法字节或未收齐的尾部。用 Rust 实现增量解码器，分块到达时处理数据，在流结束时输出字符串。对同一组 8 字节逐一测试全部 128 种分块方式，输出都应与整段有损解码一致。",
     "focus": "区分非法字节与未收齐的尾部。",
     "result": "128 种分块方式均与整段解码一致。",
     "reason": "仅在原生 Rust 工具链中运行。"
   },
   "en": {
-    "title": "Decode UTF-8 chunks in Rust, preserving split characters and replacing invalid sequences",
-    "summary": "Match whole-buffer lossy decoding for every chunk boundary.",
+    "title": "Decoding UTF-8 across chunk boundaries",
+    "summary": "An input stream can split “界” between chunks, contain invalid bytes or end on an incomplete character. Implement a Rust decoder that processes each chunk as it arrives and returns the text when the stream ends. Test all 128 partitions of the same 8 bytes and require each result to match lossy decoding of the entire buffer.",
     "focus": "Distinguish invalid bytes from an incomplete suffix.",
     "result": "All 128 partitions match whole-buffer decoding.",
     "reason": "Requires a native Rust toolchain."
@@ -55,8 +55,8 @@
   "checks": [],
   "output": "replacements=3 stream=界",
   "excerpts": {
-    "src/lib.rs:19-28": "ce39c47b59d69141",
-    "src/lib.rs:36-43": "68178474f378336d"
+    "src/lib.rs:19-28": "9b9c770db7948a3f",
+    "src/lib.rs:36-43": "34f4745f4488b493"
   }
 }
 ---
@@ -108,8 +108,8 @@ impl Decoder {
                     let valid = &next[..err.valid_up_to()];
                     self.text.push_str(std::str::from_utf8(valid).unwrap());
                     cursor += valid.len();
-                    // 长度缺失时，先保留可能跨块的尾部。
-                    // None leaves the suffix for the next chunk.
+                    // [zh] 长度缺失时，先保留可能跨块的尾部。
+                    // [en] None leaves the suffix for the next chunk.
                     let Some(size) = err.error_len() else {
                         break;
                     };
@@ -123,8 +123,8 @@ impl Decoder {
     }
 
     pub fn finish(mut self) -> String {
-        // 流已结束，残缺尾部只替换一次。
-        // At EOF, replace the truncated suffix once.
+        // [zh] 流已结束，残缺尾部只替换一次。
+        // [en] At EOF, replace the truncated suffix once.
         if !self.tail.is_empty() {
             self.text.push('\u{fffd}');
         }

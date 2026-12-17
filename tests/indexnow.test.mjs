@@ -8,20 +8,16 @@ import { changedDates, notify, readSitemap, selectPages } from '../scripts/index
 
 const origin = 'https://fede.day';
 const editions = ['2026-01-02', '2026-01-01'];
-const pages = ['zh', 'en'].flatMap((lang) =>
-  ['', 'archive/', 'archive/2/', ...editions.flatMap((date) => [date + '/fe/', date + '/be/'])].map(
-    (path) => `${origin}/${lang}/${path}`,
-  ),
-);
+const pages = ['zh', 'en'].flatMap((lang) => [
+  `${origin}/${lang}/`,
+  ...editions.map((date) => `${origin}/${lang}/archive/${date}/`),
+]);
 function xml(urls) {
   return `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => '<url><loc>' + u + '</loc></url>').join('')}</urlset>`;
 }
 
-test('sitemap input is unique, canonical and scoped to article, edition and home URLs', () => {
-  assert.deepEqual(readSitemap(xml([...pages, origin + '/zh/archive/10/'])), [
-    ...pages,
-    origin + '/zh/archive/10/',
-  ]);
+test('only home and dated history URLs are canonical', () => {
+  assert.deepEqual(readSitemap(xml(pages)), pages);
   for (const invalid of [
     'https://other.test/zh/',
     origin + '/',
@@ -31,6 +27,11 @@ test('sitemap input is unique, canonical and scoped to article, edition and home
     origin + '/en/feed.xml',
     origin + '/404/',
     origin + '/zh/archive/1/',
+    origin + '/zh/archive/2/',
+    origin + '/zh/archive/',
+    origin + '/en/2026-01-01/be/',
+    origin + '/zh/2026-01-01/fe/',
+    origin + '/zh/archive/2026-01-01/?track=fe',
     origin + '/zh/../en/',
   ]) {
     assert.throws(() => readSitemap(xml([invalid])), /Noncanonical/);
@@ -47,17 +48,15 @@ test('incremental selection uses edition changes and never turns an empty diff i
     'apps/web/src/pages/404.astro',
   ]);
   assert.deepEqual(changes, ['2026-01-02']);
-  assert.deepEqual(
-    selectPages(pages, changes),
-    pages.filter((p) => !p.includes('2026-01-01')),
-  );
+  assert.deepEqual(selectPages(pages, changes), pages);
   assert.deepEqual(
     selectPages(pages, ['2026-01-01']),
-    pages.filter((p) => p.includes('archive/') || p.includes('2026-01-01')),
+    pages.filter((p) => p.includes('archive/')),
   );
   assert.deepEqual(selectPages(pages, []), []);
   assert.deepEqual(selectPages(pages), pages);
   assert.throws(() => selectPages(pages, ['2026-02-05']), /absent/);
+  assert.throws(() => selectPages(pages.slice(0, -1), ['2026-01-01']), /absent/);
 });
 
 test('post requires the live key and exact live sitemap, and handles HTTP 202 without claiming indexing', async () => {
@@ -82,7 +81,9 @@ test('post requires the live key and exact live sitemap, and handles HTTP 202 wi
   };
   assert.deepEqual(await notify(pages, [], fetcher), []);
   assert.equal(requests.length, 0);
-  assert.deepEqual(await notify(pages, [editions[0]], fetcher), [{ status: 202, count: 10, offset: 0 }]);
+  assert.deepEqual(await notify(pages, [editions[0]], fetcher), [
+    { status: 202, count: pages.length, offset: 0 },
+  ]);
   assert.equal(requests.length, 3);
 });
 
@@ -111,7 +112,13 @@ test('generated endpoints agree on bilingual canonical URLs, escape XML and omit
       tags: ['Test & Web'],
       output: '',
       sources: [],
-      files: [{ path: 'src.txt', language: 'text', content: 'source\n' }],
+      files: [
+        {
+          path: 'src.js',
+          language: 'javascript',
+          content: '// [zh] 中文注释\n// [en] English note\nsource\n',
+        },
+      ],
       sections: {},
     };
     for (const lang of ['en', 'zh']) {
@@ -122,7 +129,7 @@ test('generated endpoints agree on bilingual canonical URLs, escape XML and omit
         reason: '',
         result: 'result',
       };
-      entry.sections[lang] = [{ body: '### Intro\n\n{{code:src.txt:1-1}}', id: 'intro' }];
+      entry.sections[lang] = [{ body: '### Intro\n\n{{code:src.js:1-1}}', id: 'intro' }];
     }
     return entry;
   };
@@ -163,8 +170,16 @@ test('generated endpoints agree on bilingual canonical URLs, escape XML and omit
   assert.equal(sitemap.match(/hreflang="x-default"/g)?.length, pages.length);
   assert.ok(robots.includes('Sitemap: ' + origin + '/sitemap.xml'));
   assert.ok(short.startsWith('# fede.day'));
-  assert.ok(full.includes('#### `src.txt`'));
-  assert.doesNotMatch(full, /### 来源|### Intro|### 验证结果|focus|<summary>/);
+  assert.ok(full.includes('#### `src.js`'));
+  assert.doesNotMatch(full, /### 来源|### Intro|### 验证结果|focus|\[(zh|en)\]/);
+  const sections = full.split('\n## ').slice(1);
+  assert.equal(sections.length, editions.length * 4);
+  for (const section of sections) {
+    const zh = section.includes('/zh/');
+    assert.ok(section.includes((zh ? 'zh' : 'en') + ' & <summary>'));
+    assert.equal(section.includes('// 中文注释'), zh);
+    assert.equal(section.includes('// English note'), !zh);
+  }
   assert.doesNotMatch(raw, /2026-01-03|2999-01-01|@@ file|\{\{code:/);
   for (const [lang, feed] of [
     ['zh', zh],
@@ -174,9 +189,13 @@ test('generated endpoints agree on bilingual canonical URLs, escape XML and omit
     assert.ok(feed.includes(lang + ' &amp; &lt;title&gt;'));
     assert.ok(feed.includes(lang + ' &amp; &lt;summary&gt;'));
     assert.ok(feed.includes(`href="${origin}/${lang}/feed.xml"`));
-    for (const page of pages.filter((p) => p.includes('/' + lang + '/20'))) {
-      assert.ok(feed.includes(`<guid isPermaLink="true">${page}</guid>`));
-      assert.ok(full.includes(page) && short.includes(page));
+    for (const page of pages.filter((p) => p.includes('/' + lang + '/archive/'))) {
+      for (const track of ['fe', 'be']) {
+        const target = `${page}?track=${track}`;
+        assert.ok(feed.includes(`<guid isPermaLink="true">${target}</guid>`));
+        assert.ok(feed.includes(`<link>${target}</link>`));
+        assert.ok(full.includes(target) && short.includes(target));
+      }
     }
   }
 });

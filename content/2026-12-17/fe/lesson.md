@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "fe",
-  "revision": 2,
+  "revision": 3,
   "types": [
     "最新技术",
     "工程实现"
@@ -44,17 +44,17 @@
     }
   ],
   "zh": {
-    "title": "用 CSS 区分视频播放、缓冲、停滞和暂停，每次只显示一个状态",
-    "summary": "让视频状态标签在多个 CSS 伪类同时匹配时保持互斥。",
+    "title": "用 CSS 切换视频状态标签",
+    "summary": "视频在等待首帧时可能同时匹配 :playing 和 :buffering。请只用 CSS 控制左上角的标签，确保每次只显示一个状态。空源时显示「缓冲中」，送入一帧后显示「播放中」，加载停滞时显示「停滞」，点击暂停后显示「暂停」。",
     "focus": "媒体伪类的包含关系与 :not()。",
-    "result": "空源显示「缓冲中」，画布送入一帧后显示「播放态」，暂停后显示「暂停」。",
+    "result": "空源显示「缓冲中」，画布送入一帧后显示「播放中」，暂停后显示「暂停」。",
     "reason": ""
   },
   "en": {
-    "title": "Show one CSS video badge at a time for playing, buffering, stalled or paused",
-    "summary": "Keep video badges mutually exclusive when CSS media states overlap.",
+    "title": "Show one video status badge with CSS",
+    "summary": "A video can match both :playing and :buffering before its first frame arrives. Use only CSS to show one badge in the top left. Show Buffering for an empty source, Playing when a frame arrives, Stalled if loading stalls, and Paused when the user pauses.",
     "focus": "Overlapping media pseudo-classes and :not().",
-    "result": "The empty source shows Buffering, the canvas frame shows Active, and pausing shows Paused.",
+    "result": "The empty source shows Buffering, the canvas frame shows Playing, and pausing shows Paused.",
     "reason": ""
   },
   "mode": "browser",
@@ -140,18 +140,18 @@
   ],
   "output": "",
   "excerpts": {
-    "index.html:2-9": "f07e51245cf51e98",
+    "index.html:2-9": "6eaae1d3b8f692b8",
     "player.js:17-26": "fc5d6e1f94f935f5",
-    "player.js:43-64": "460b258df131fd2d",
+    "player.js:43-64": "f377f5fb4a526264",
     "player.js:7-15": "10b50238a6260453",
-    "state.css:1-19": "1754c89f5f621ba7"
+    "state.css:1-18": "2a47052c3c1e712a"
   }
 }
 ---
 
 @@ zh solution
 ### 实现
-{{code:state.css:1-19}}
+{{code:state.css:1-18}}
 {{code:index.html:2-9}}
 {{code:player.js:7-15}}
 {{code:player.js:17-26}}
@@ -159,7 +159,7 @@
 
 @@ en solution
 ### Implementation
-{{code:state.css:1-19}}
+{{code:state.css:1-18}}
 {{code:index.html:2-9}}
 {{code:player.js:7-15}}
 {{code:player.js:17-26}}
@@ -171,7 +171,7 @@
   <output id="badge" aria-live="polite">
     <span class="fallback">Unsupported · 不支持</span>
     <span class="paused">Paused · 暂停</span>
-    <span class="active">Active · 播放态</span>
+    <span class="active">Playing · 播放中</span>
     <span class="buffering">Buffering · 缓冲中</span>
     <span class="stalled">Stalled · 停滞</span>
   </output>
@@ -194,9 +194,8 @@
     display: none;
   }
 
-  /* :stalled ⊂ :buffering ⊂ :playing */
-  /* 每层排除更具体的状态，只亮一个标签。 */
-  /* Exclude narrower states to show one badge. */
+  /* [zh] 停滞也算缓冲，缓冲也匹配 :playing，须逐层排除。 */
+  /* [en] Exclude stalled from buffering and buffering from playing. */
   video:paused + #badge .paused,
   video:playing:not(:buffering) + #badge .active,
   video:buffering:not(:stalled) + #badge .buffering,
@@ -270,14 +269,14 @@ function start(withFrame) {
   if (withFrame) {
     drawFrame();
   } else {
-    // 不追加媒体片段，让播放器一直等首帧。
-    // Withhold data so the first frame never arrives.
+    // [zh] 不追加媒体片段，让播放器一直等首帧。
+    // [en] Withhold data so the first frame never arrives.
     url = URL.createObjectURL(new MediaSource());
     video.src = url;
   }
   video.play().catch(error => {
-    // 切换媒体源后，忽略旧请求迟到的错误。
-    // Ignore late failures from a previous source.
+    // [zh] 切换媒体源后，忽略旧请求迟到的错误。
+    // [en] Ignore late failures from a previous source.
     if (session !== current || error.name === "AbortError") return;
     release();
     inspect();

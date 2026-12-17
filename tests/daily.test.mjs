@@ -16,6 +16,14 @@ import { daily } from '../scripts/daily.mjs';
 
 const date = '2026-12-17';
 const dateArgs = ['--date', date];
+
+function withDescription(lesson, lang, text) {
+  const end = lesson.indexOf('\n---\n');
+  const meta = JSON.parse(lesson.slice(4, end));
+  meta[lang].summary = text;
+  return '---\n' + JSON.stringify(meta) + lesson.slice(end);
+}
+
 function setup(t) {
   const work = mkdtempSync(join(tmpdir(), 'fede-workflow-test-'));
   const root = join(work, 'checkout');
@@ -61,6 +69,8 @@ test('offline editor double checks the search receipt, repair bound and restrict
   const file = '.agents/skills/fede-daily/references/examples/stream-break/lesson.md';
   const lesson = readFileSync(file, 'utf8');
   const prose = lesson.replace(/^### .+$/m, '$&\nHere is the detailed explanation.');
+  const missingTranslation = lesson.replace(/^ *\/\/ \[en\] .+$/m, '');
+  const shortPrompt = withDescription(lesson, 'en', 'Read the stream.');
   const badRange = lesson.replaceAll(/-\d+}}/g, '-999999}}');
   assert.notEqual(badRange, lesson);
   const previous = process.env.PATH;
@@ -78,7 +88,8 @@ const prompt = fs.readFileSync(0,'utf8');
 const args=process.argv.slice(2);
 const allowed = ['--search','--ephemeral','--ignore-user-config','read-only','shell_tool','--output-schema'];
 if (!allowed.every(value=>args.includes(value)) || process.env.FEDE_DUMMY_SECRET ||
- !prompt.includes('单题文件契约') || !prompt.includes('fede-daily') || !prompt.includes('简短双语注释')) process.exit(12);
+ !prompt.includes('单题文件契约') || !prompt.includes('fede-daily') || !prompt.includes('完整题干') ||
+ !prompt.includes('// [zh]') || !prompt.includes('// [en]')) process.exit(12);
 const answer = prompt.includes('上次候选稿') ? ${JSON.stringify(retry)} : ${JSON.stringify(first)};
 fs.writeFileSync('answer.json', JSON.stringify({lesson:answer,cargoToml:'',cargoLock:''}));
 console.log(JSON.stringify({type:'item.completed',item:{type:${JSON.stringify(search ? 'web_search' : 'agent_message')}}}));
@@ -95,6 +106,13 @@ console.log(JSON.stringify({type:'item.completed',item:{type:${JSON.stringify(se
     install(true, prose, prose);
     await assert.rejects(run('--track', 'fe'), /one code-only section/);
     clean();
+    // Distinct second errors confirm each defect sent the editor through one repair attempt.
+    install(true, missingTranslation, shortPrompt);
+    await assert.rejects(run('--track', 'fe'), /en\.summary/);
+    clean();
+    install(true, shortPrompt, missingTranslation);
+    await assert.rejects(run('--track', 'fe'), /localized comments/);
+    clean();
     install(true);
     assert.deepEqual((await run('--track', 'fe')).written, ['fe']);
     clean();
@@ -102,6 +120,26 @@ console.log(JSON.stringify({type:'item.completed',item:{type:${JSON.stringify(se
     process.env.PATH = previous;
     if (sentinel === undefined) delete process.env.FEDE_DUMMY_SECRET;
     else process.env.FEDE_DUMMY_SECRET = sentinel;
+  }
+});
+
+test('manual imports reject vague prompts and incomplete comment pairs before writing', async (t) => {
+  const { drafts, root, run, clean } = setup(t);
+  const path = join(drafts, 'be', 'lesson.md');
+  const lesson = readFileSync(path, 'utf8');
+  const invalid = [
+    [withDescription(lesson, 'zh', '处理数据。处理数据。'), /zh\.summary/],
+    [withDescription(lesson, 'en', 'Unlock the mutex.'), /en\.summary/],
+    [withDescription(lesson, 'zh', '释放锁。检查析构顺序。来源：https://example.org'), /zh\.summary/],
+    [lesson.replace(/^ *\/\/ \[zh\] .+$/m, ''), /localized comments/],
+  ];
+  for (const [draft, reason] of invalid) {
+    assert.notEqual(draft, lesson);
+    writeFileSync(path, draft);
+    await assert.rejects(run('--from', drafts, '--track', 'be'), reason);
+    assert.equal(readFileSync(path, 'utf8'), draft);
+    assert.deepEqual(readdirSync(root), []);
+    clean();
   }
 });
 

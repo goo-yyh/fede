@@ -9,8 +9,7 @@ const api = 'https://api.indexnow.org/indexnow';
 const key = '6c93313feeed40b19eb87f28e5271524';
 const keyLocation = `${origin}/${key}.txt`;
 const sitemap = `${origin}/sitemap.xml`;
-const pagePattern =
-  /^\/(?:zh|en)\/(?:(?:archive\/(?:[2-9]\d*\/|1\d+\/)?|\d{4}-\d{2}-\d{2}\/(?:fe|be)\/))?$/;
+const pagePattern = /^\/(?:zh|en)\/(?:archive\/(\d{4}-\d{2}-\d{2})\/)?$/;
 
 // Parse only our own flat XML format. A redirect, HTML fallback or unexpected
 // route must fail before any indexing request can leave this process.
@@ -44,21 +43,21 @@ export function changedDates(paths) {
 export function selectPages(pages, dates) {
   if (!dates) return pages;
   if (!dates.length) return [];
+  const published = new Set(pages);
   for (const date of dates) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !pages.includes(`${origin}/zh/${date}/fe/`))
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !['zh', 'en'].every((lang) => published.has(`${origin}/${lang}/archive/${date}/`))
+    )
       throw new Error(`Edition absent from sitemap: ${date}`);
   }
-  // Each archive page includes the cross-page filter index.
-  const wanted = new Set(dates);
-  const latest = pages
-    .map((href) => new URL(href).pathname.split('/')[2])
-    .filter((s) => /^\d/.test(s))
+  // Every dated page embeds the date and topic picker. Home only shows the latest pair.
+  const history = pages.filter((href) => href.includes('/archive/'));
+  const latest = history
+    .map((href) => new URL(href).pathname.match(pagePattern)[1])
     .sort()
     .at(-1);
-  return pages.filter((href) => {
-    const part = new URL(href).pathname.split('/')[2];
-    return part === 'archive' || (part === '' ? wanted.has(latest) : wanted.has(part));
-  });
+  return dates.includes(latest) ? pages : history;
 }
 
 function localPages() {

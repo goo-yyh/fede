@@ -1,33 +1,8 @@
-import { createHighlighter, type BundledLanguage } from 'shiki';
+import { sourceTokens } from '../../../../packages/source-tokens.mjs';
 import type { SourceFile } from './content';
 
-const theme = 'github-light';
-const highlighter = createHighlighter({
-  themes: [theme],
-  langs: [
-    'javascript',
-    'typescript',
-    'css',
-    'html',
-    'tsx',
-    'jsx',
-    'vue',
-    'rust',
-    'json',
-    'toml',
-    'bash',
-    'shell',
-    'yaml',
-    'sql',
-    'markdown',
-  ],
-});
-export async function highlight(file: SourceFile) {
-  const shiki = await highlighter;
-  const { tokens } = shiki.codeToTokens(file.content.replace(/\n$/, ''), {
-    lang: file.language as BundledLanguage,
-    theme,
-  });
+export function highlight(file: SourceFile) {
+  const tokens = sourceTokens(file);
   return tokens.map((line) =>
     line
       .map((t) => {

@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "fe",
-  "revision": 2,
+  "revision": 3,
   "types": [
     "最新技术",
     "底层原理"
@@ -43,15 +43,15 @@
     }
   ],
   "zh": {
-    "title": "父容器变窄时，测出子元素的计算宽度、布局宽度和变换后宽度",
-    "summary": "父容器变窄时，对照 CSS 百分比与两种像素读数。",
+    "title": "测量缩放前后的元素宽度",
+    "summary": "子元素宽度设为父容器的 50%，再沿水平方向放大 1.5 倍。让按钮在 200px 与 160px 两种父容器宽度之间切换。首次渲染和每次切换后，分别显示子元素的 CSS 计算值、布局宽度和变换后的视觉宽度，保留各自的单位。",
     "focus": "区分布局尺寸与变换后的视觉边界。",
     "result": "父宽从 200px 降到 160px 后，三项读数为 50%、80px 和 120px。",
     "reason": ""
   },
   "en": {
-    "title": "Measure computed, layout and transformed widths as the parent resizes",
-    "summary": "Compare a CSS percentage with two pixel readings as the parent narrows.",
+    "title": "Measuring an element before and after scaling",
+    "summary": "Set a child to 50% of its parent’s width and scale it horizontally by 1.5. Add a button to toggle the parent between 200px and 160px. On first render and after each change, show the child’s computed CSS width, layout width and transformed width with their units.",
     "focus": "Separate layout size from the transformed bounds.",
     "result": "After resizing the parent from 200px to 160px, the readings are 50%, 80px and 120px.",
     "reason": ""
@@ -84,7 +84,7 @@
   "output": "",
   "excerpts": {
     "demo.css:4-7": "4981c7ee1a648532",
-    "demo.js:5-14": "79d664a9dc234f4e"
+    "demo.js:5-14": "fa13bd49b6ba43d0"
   }
 }
 ---
@@ -118,12 +118,12 @@ const meter = document.querySelector("#meter");
 const result = document.querySelector("#result");
 
 function measure() {
-  // 在这里，Typed OM 保留百分比，布局宽度已解析为像素。
-  // Typed OM keeps %. Layout resolves it to pixels.
+  // [zh] 在这里，Typed OM 保留百分比，布局宽度已解析为像素。
+  // [en] Typed OM keeps %. Layout resolves it to pixels.
   const width = meter.computedStyleMap().get("width");
   const layout = getComputedStyle(meter).width;
-  // 只有边界矩形计入 scaleX。
-  // Only the bounding rectangle includes scaleX.
+  // [zh] 只有边界矩形计入 scaleX。
+  // [en] Only the bounding rectangle includes scaleX.
   const rect = meter.getBoundingClientRect().width;
   result.value = [width, layout, rect + "px"].join(" / ");
 }

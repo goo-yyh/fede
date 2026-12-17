@@ -18,8 +18,8 @@ const archive = Astro.slots.has('default');
 <slot />
 {fe && be ? (
   <div class="panels">
-    <Lesson lang={lang} entry={fe} desk archive={archive} />
-    <Lesson lang={lang} entry={be} desk archive={archive} />
+    <Lesson lang={lang} entry={fe} archive={archive} />
+    <Lesson lang={lang} entry={be} archive={archive} />
   </div>
 ) : (
   <p>{lang === 'zh' ? '首期正在准备中。' : 'The first edition is in preparation.'}</p>

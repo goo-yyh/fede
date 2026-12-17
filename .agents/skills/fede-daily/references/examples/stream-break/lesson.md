@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "fe",
-  "revision": 2,
+  "revision": 3,
   "types": [
     "底层原理",
     "工程实现"
@@ -28,15 +28,15 @@
     }
   ],
   "zh": {
-    "title": "提前退出 ReadableStream 迭代，让下一位读者接着读",
-    "summary": "读取首块后退出异步迭代，检查下一位读者能否读到剩余数据。",
+    "title": "让第二个读者接着读取 ReadableStream",
+    "summary": "一个 ReadableStream 依次收到 A、B 两块数据。第一个读者读到 A 就退出异步迭代，要求第二个读者仍能从同一条流读到 B。对照默认行为，分别显示退出后的锁状态、底层取消次数和下一次读取结果。",
     "focus": "读锁释放与底层取消是两个独立信号。",
     "result": "默认退出后流结束，启用 preventCancel 后读到 B。",
     "reason": ""
   },
   "en": {
-    "title": "Exit a ReadableStream iterator early and let another reader resume",
-    "summary": "Stop after the first chunk and check what a second reader receives.",
+    "title": "Handing off a ReadableStream to another reader",
+    "summary": "A ReadableStream queues A followed by B. Stop the first reader’s asynchronous loop after A and let a second reader read B from the same stream. Compare this with the default behavior by displaying the lock state, cancellation count and next read for each case.",
     "focus": "Track lock release and source cancellation separately.",
     "result": "Default iteration ends the stream. With preventCancel the next reader receives B.",
     "reason": ""
@@ -72,7 +72,7 @@
   ],
   "output": "",
   "excerpts": {
-    "demo.js:16-27": "018e4d434504dc0d"
+    "demo.js:16-27": "df5bd7fa8358b430"
   }
 }
 ---
@@ -111,8 +111,8 @@ async function readHead(preventCancel) {
   });
 
   let head;
-  // 提前退出默认取消流。开启 preventCancel 才能保留队列。
-  // Set preventCancel to keep queued chunks on break.
+  // [zh] 提前退出默认取消流。开启 preventCancel 才能保留队列。
+  // [en] Set preventCancel to keep queued chunks on break.
   for await (const chunk of stream.values({ preventCancel })) {
     head = chunk;
     break;
@@ -120,8 +120,8 @@ async function readHead(preventCancel) {
   const locked = stream.locked;
   const reader = stream.getReader();
   try {
-    // 两组都已解锁，实际读取才能确认 B 是否还在。
-    // Both runs release the lock. Only a read confirms B.
+    // [zh] 两组都已解锁，实际读取才能确认 B 是否还在。
+    // [en] Both runs release the lock. Only a read confirms B.
     const tail = await reader.read();
     if (current === revision) {
       result.value = [

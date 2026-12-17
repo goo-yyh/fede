@@ -1,32 +1,30 @@
 ---
 import Icon from './Icon.astro';
 import PanelBar from './PanelBar.astro';
-import { type Lang, type Entry, trackName, url } from '../lib/content';
+import { type Lang, type Entry, trackName } from '../lib/content';
+import { localizedSource } from '../../../../packages/localized-source.mjs';
 import { highlight } from '../lib/render';
 import '../styles/reader.css';
 
 interface Props {
   lang: Lang;
   entry: Entry;
-  desk?: boolean;
   archive?: boolean;
 }
-const { lang: l, entry: e, desk = false, archive = false } = Astro.props;
+const { lang: l, entry: e, archive = false } = Astro.props;
 const zh = l === 'zh',
   copy = e[l],
-  prefix = desk ? e.track + '-' : '';
-const source = await Promise.all(
-  e.files.map(async (file, i) => {
-    const cut = file.path.lastIndexOf('/');
-    return {
-      ...file,
-      i,
-      name: file.path.slice(cut + 1),
-      dir: cut < 0 ? '' : file.path.slice(0, cut),
-      lines: await highlight(file),
-    };
-  }),
-);
+  prefix = e.track + '-';
+const source = e.files.map((file, i) => {
+  const cut = file.path.lastIndexOf('/');
+  return {
+    ...file,
+    i,
+    name: file.path.slice(cut + 1),
+    dir: cut < 0 ? '' : file.path.slice(0, cut),
+    lines: highlight(localizedSource(file, l)),
+  };
+});
 // The first checked range identifies the main solution. All files come from the verified bundle.
 const initial =
   e.sections[l].map((s) => s.body.match(/^\{\{code:([^:]+):/m)?.[1]).find(Boolean) ?? e.entry;
@@ -35,26 +33,18 @@ const dirs = Array.from(new Set(source.map((f) => f.dir))).sort((a, b) =>
 );
 const groupLabel = zh ? '项目文件' : 'Files';
 const wrap = zh ? '自动换行' : 'Wrap lines';
-const title = copy.title;
 ---
 
 <article
-  class:list={['reader', e.track, { single: !desk }]}
-  id={desk ? 'panel-' + e.track : undefined}
-  data-panel={desk ? e.track : undefined}
+  class:list={['reader', e.track]}
+  id={'panel-' + e.track}
+  data-panel={e.track}
   aria-label={trackName(e, l)}
 >
-  <PanelBar lang={l} entry={e} archive={archive} desk={desk} />
+  <PanelBar lang={l} entry={e} archive={archive} />
   <header class="question">
-    {desk ? (
-      <h2>
-        <a href={url(e, l)} title={zh ? '单独打开' : 'Open separately'}>
-          {zh ? title.split(/(?<=[，、])/).map((phrase) => <span>{phrase}</span>) : title}
-        </a>
-      </h2>
-    ) : (
-      <h1>{title}</h1>
-    )}
+    <h2>{copy.title}</h2>
+    <p>{copy.summary}</p>
   </header>
   <div class="workspace" id={prefix + 'files'}>
     <div class="editor wrapped">

@@ -1,4 +1,4 @@
 interface:
   display_name: "fede.day 每日选题"
   short_description: "为 fede.day 生成并复验前端和 Rust 后端双语编程题及多文件代码"
-  default_prompt: "使用 $fede-daily 生成今天的两道独立编程题，思路写在双语代码注释里，完成验证并清理临时文件。"
+  default_prompt: "使用 $fede-daily 生成今天的两道独立编程题，写清场景、任务、限制和完成条件。思路只放进随页面语言切换的代码注释。完成验证并清理临时文件。"

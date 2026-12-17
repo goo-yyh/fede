@@ -5,7 +5,7 @@ import {
   langs,
   localSummary,
   trackName,
-  url,
+  panelUrl,
   type Lang,
 } from '../../lib/content.ts';
 
@@ -18,7 +18,7 @@ export function GET({ params }: { params: { lang: Lang } }) {
   const zh = lang === 'zh';
   const title = zh ? '前端与 Rust 后端每日两题' : 'Daily frontend and Rust tasks';
   const items = entries.slice(0, 60).map((entry) => {
-    const page = escapeXml(absolute(url(entry, lang)));
+    const page = escapeXml(absolute(panelUrl(entry, lang)));
     const text = entry[lang];
     const date = new Date(`${entry.date}T00:00:00+08:00`).toUTCString();
     return `    <item>

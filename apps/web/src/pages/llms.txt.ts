@@ -1,4 +1,12 @@
-import { absolute, archiveUrl, entries, langs, localSummary, trackName, url } from '../lib/content.ts';
+import {
+  absolute,
+  archiveUrl,
+  entries,
+  langs,
+  localSummary,
+  trackName,
+  panelUrl,
+} from '../lib/content.ts';
 
 function label(text: string) {
   return text.replace(/\s+/g, ' ').replace(/[\\[\]]/g, '\\$&');
@@ -18,7 +26,7 @@ export function GET() {
   ];
   for (const lang of langs) {
     lines.push('', lang === 'zh' ? '## 中文' : '## English');
-    const labels = lang === 'zh' ? ['最新一期', '往期题目'] : ['Latest edition', 'Archive'];
+    const labels = lang === 'zh' ? ['今日', '历史'] : ['Today', 'History'];
     lines.push(
       '',
       `- [${labels[0]}](${absolute('/' + lang + '/')})`,
@@ -27,7 +35,7 @@ export function GET() {
     for (const entry of entries.slice(0, 10)) {
       const text = entry[lang];
       lines.push(
-        `- [${entry.date} · ${trackName(entry, lang)} · ${label(text.title)}](${absolute(url(entry, lang))})`,
+        `- [${entry.date} · ${trackName(entry, lang)} · ${label(text.title)}](${absolute(panelUrl(entry, lang))})`,
       );
     }
   }

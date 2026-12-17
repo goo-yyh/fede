@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "be",
-  "revision": 2,
+  "revision": 3,
   "types": [
     "工程难题",
     "工程实现"
@@ -36,15 +36,15 @@
     }
   ],
   "zh": {
-    "title": "用 Rust 续写受阻的分片数据，避免重复发送",
-    "summary": "分片写入中途遇到背压，下一次发送从首个未写字节开始。",
+    "title": "分片写入受阻后如何续传",
+    "summary": "用 Rust 实现 send，把报头“3:”和正文“abc”写入同一条连接，分片之间可能夹有空切片。写端接收首批 3 个字节后返回 WouldBlock，调用方稍后会重试。用测试验证重试前只剩“bc”待写，最终恰好写出“3:abc”。",
     "focus": "写入游标跨切片推进。",
     "result": "首次写入 3:a，续写后得到 3:abc。",
     "reason": "仅在原生 Rust 工具链中运行。"
   },
   "en": {
-    "title": "Resume a blocked Rust vectored write without duplicating bytes",
-    "summary": "Resume sending at the first unwritten byte after backpressure.",
+    "title": "Resuming a blocked vectored write",
+    "summary": "Implement send in Rust to write the header “3:” and body “abc” to one connection, allowing empty slices between them. The sink accepts the first 3 bytes, then returns WouldBlock. Test that only “bc” remains pending and a retry produces exactly “3:abc” on the wire.",
     "focus": "Advance the cursor across slice boundaries.",
     "result": "The first write yields 3:a. Resuming yields 3:abc.",
     "reason": "Requires a native Rust toolchain."
@@ -55,7 +55,7 @@
   "checks": [],
   "output": "3:abc",
   "excerpts": {
-    "src/lib.rs:4-14": "86b77b543209caa3"
+    "src/lib.rs:4-14": "7af64a1d263756d1"
   }
 }
 ---
@@ -82,14 +82,14 @@ fn main() -> io::Result<()> {
 use std::io::{self, ErrorKind, IoSlice, Write};
 
 pub fn send(out: &mut impl Write, parts: &mut &mut [IoSlice<'_>]) -> io::Result<()> {
-    // 跳过开头的空切片，避免把空输入当成写入失败。
-    // Skip empty slices before checking for a stalled write.
+    // [zh] 跳过开头的空切片，避免把空输入当成写入失败。
+    // [en] Skip empty slices before checking for a stalled write.
     IoSlice::advance_slices(parts, 0);
     while !parts.is_empty() {
         match out.write_vectored(parts) {
             Ok(0) => return Err(ErrorKind::WriteZero.into()),
-            // 只推进已写字节，重试可能从某个切片中间开始。
-            // Advance by bytes written. A retry can start mid-slice.
+            // [zh] 只推进已写字节，重试可能从某个切片中间开始。
+            // [en] Advance by bytes written. A retry can start mid-slice.
             Ok(n) => IoSlice::advance_slices(parts, n),
             Err(e) if e.kind() == ErrorKind::Interrupted => continue,
             Err(e) => return Err(e),

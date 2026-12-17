@@ -1,6 +1,6 @@
 ---
 import Icon from './Icon.astro';
-import { base, absolute, type Lang, type Entry, localSummary } from '../lib/content';
+import { base, absolute, type Lang, archiveUrl, localSummary } from '../lib/content';
 
 import '../styles/base.css';
 import '../styles/mast.css';
@@ -8,7 +8,6 @@ interface Props {
   lang: Lang;
   title: string;
   description?: string;
-  article?: Entry;
   archive?: boolean;
   noindex?: boolean;
   desk?: boolean;
@@ -17,7 +16,6 @@ const {
   lang: l,
   title,
   description = localSummary(Astro.props.lang),
-  article,
   archive = false,
   noindex = false,
   desk = false,
@@ -27,47 +25,18 @@ const zh = l === 'zh',
   switchPath = path.replace(/^\/(zh|en)\//, zh ? '/en/' : '/zh/');
 const canonical = absolute(path),
   name = `${title} · fede.day`;
-const org = { '@type': 'Organization', name: 'fede.day', url: base };
 const locale = zh ? 'zh-Hans' : 'en';
 const markup = {
   '@context': 'https://schema.org',
   '@graph': [
     { '@type': 'WebSite', name: 'fede.day', url: base, inLanguage: ['zh-Hans', 'en'] },
     {
-      '@type': article ? 'TechArticle' : 'CollectionPage',
+      '@type': 'CollectionPage',
       url: canonical,
       inLanguage: locale,
       name: title,
       description,
-      ...(article
-        ? {
-            headline: title,
-            mainEntityOfPage: canonical,
-            author: org,
-            publisher: org,
-            datePublished: article.date,
-            keywords: article.tags,
-            timeRequired: 'PT15M',
-            image: base + '/social.png',
-          }
-        : {}),
     },
-    ...(article
-      ? [
-          {
-            '@type': 'BreadcrumbList',
-            itemListElement: [
-              {
-                '@type': 'ListItem',
-                position: 1,
-                name: zh ? '今日' : 'Today',
-                item: base + '/' + l + '/',
-              },
-              { '@type': 'ListItem', position: 2, name: title, item: canonical },
-            ],
-          },
-        ]
-      : []),
   ],
 };
 ---
@@ -94,7 +63,7 @@ const markup = {
             href={absolute(path.replace(/^\/(zh|en)\//, loc === 'en' ? '/en/' : '/zh/'))}
           />
         ))}
-        <meta property="og:type" content={article ? 'article' : 'website'} />
+        <meta property="og:type" content="website" />
         <meta property="og:url" content={canonical} />
         <meta property="og:title" content={name} />
         <meta property="og:description" content={description} />
@@ -128,11 +97,11 @@ const markup = {
           fede<span>.day</span>
         </a>
         <nav aria-label={zh ? '主导航' : 'Navigation'}>
-          <a href={`/${l}/`} aria-current={!article && !archive && !noindex ? 'page' : undefined}>
+          <a href={`/${l}/`} aria-current={!archive && !noindex ? 'page' : undefined}>
             {zh ? '今日' : 'Today'}
           </a>
-          <a href={`/${l}/archive/`} aria-current={archive ? 'page' : undefined}>
-            {zh ? '归档' : 'Archive'}
+          <a href={archiveUrl(l, 1)} aria-current={archive ? 'page' : undefined}>
+            {zh ? '历史' : 'History'}
           </a>
         </nav>
         <div class="utilities">
@@ -148,7 +117,7 @@ const markup = {
         </div>
       </div>
     </header>
-    <main id="main" class:list={[{ wide: article }]}>
+    <main id="main">
       <slot />
     </main>
     {!desk && (

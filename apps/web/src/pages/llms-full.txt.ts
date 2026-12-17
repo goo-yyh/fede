@@ -1,4 +1,5 @@
-import { absolute, entries, langs, trackName, url } from '../lib/content.ts';
+import { absolute, entries, langs, trackName, panelUrl } from '../lib/content.ts';
+import { localizedSource } from '../../../../packages/localized-source.mjs';
 
 function fence(content: string, language: string) {
   let width = 3;
@@ -11,18 +12,21 @@ export function GET() {
   const lines = ['# fede.day', ''];
   for (const entry of entries) {
     for (const lang of langs) {
-      const page = absolute(url(entry, lang));
+      const page = absolute(panelUrl(entry, lang));
       lines.push(
         `## ${entry.date} · ${trackName(entry, lang)} · ${entry[lang].title}`,
+        '',
+        entry[lang].summary,
         '',
         `[${page}](${page})`,
         '',
       );
+      for (const file of entry.files) {
+        const { content } = localizedSource(file, lang);
+        lines.push(`#### \`${file.path}\``, '', fence(content, file.language), '');
+      }
+      lines.push('---', '');
     }
-    for (const file of entry.files) {
-      lines.push(`#### \`${file.path}\``, '', fence(file.content, file.language), '');
-    }
-    lines.push('', '---', '');
   }
   return new Response(lines.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }

@@ -7,6 +7,13 @@
   "buildCommand": "npm run build:vercel",
   "outputDirectory": "dist",
   "trailingSlash": true,
+  "redirects": [
+    {
+      "source": "/:lang(zh|en)/:date(\\d{4}-\\d{2}-\\d{2})/:track(fe|be)/",
+      "destination": "/:lang/archive/:date/",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

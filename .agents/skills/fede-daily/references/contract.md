@@ -7,7 +7,7 @@
 | date, track, revision | 上海日期 YYYY-MM-DD，fe 或 be，首版整数 1 |
 | tags, types | 非空字符串数组。types 每项必须为五种类型之一 |
 | sources | 内部核查用的一手来源数组。每项含 title、完整 https url、date（事件日或 living）、accessed（实际查阅日）、status，可加 version。禁止在题目或代码中罗列来源 |
-| zh, en | 各为对象，含 title、summary、focus、result、reason 字符串。title 就是完整题目。summary 与 focus 各用短句供检索和选题去重。result 只写可核验的结果，两语言数值一致。仅 browser 模式 reason 可为空 |
+| zh, en | 各为对象，含 title、summary、focus、result、reason 字符串。title 是简短具体的标题。summary 是页面可见的完整题干，2–4 句写清场景、任务、约束和可观察的完成条件，避免重复标题、泄露解法或附资料链接。focus 供选题去重。result 只写可核验的结果，两语言数值一致。仅 browser 模式 reason 可为空 |
 | mode, entry, environment | FE 用 browser 或 documented，入口 index.html。BE 用 documented，入口 src/main.rs。注明真实浏览器或工具链。documented 的 reason 给出为何无法在页面准确复现 |
 | checks, output | FE 为按顺序执行的检查数组和空字符串。每步含 selector 及 click:true、text 字符串包含、count 整数三者之一。BE 为空数组和完整 stdout 字符串，省略末尾换行 |
 | runtime | 可选。前端默认 dom，也可选 react 或 vue。共享运行库以全局变量 React 和 ReactDOM，或 Vue 提供。只用无需转译的经典脚本 |
@@ -25,7 +25,17 @@ JSON 头之后只保留一组双语定位标记。每种语言各一个短标题
 {{code:src/lib.rs:7-14}}
 ```
 
-随后连续定义 2 至 64 个逻辑文件。每个以 `@@ file src/lib.rs rust` 一类标记单独起行，下一行立即开始原始文件内容，不嵌套代码围栏。文件路径为相对路径。使用文件语言的合法注释语法，在关键处成对写简短中文、英文注释，单独成行。展示和测试还原的文件字节一致。
+随后连续定义 2 至 64 个逻辑文件。每个以 `@@ file src/lib.rs rust` 一类标记单独起行，下一行立即开始原始文件内容，不嵌套代码围栏。文件路径为相对路径。
+
+每题至少有一处关键判断的简短注释。每处自然语言注释按下表形式独占相邻两行，使用同样的缩进。两条注释内容含义一致。不要在代码末尾或同一行混写两种语言。
+
+| 文件语言 | 第一行 | 紧接的第二行 |
+|---|---|---|
+| Rust、JavaScript | `// [zh] 只推进已写字节。` | `// [en] Advance by the number of bytes written.` |
+| CSS | `/* [zh] 只让一个标签可见。 */` | `/* [en] Show only one badge. */` |
+| HTML | `<!-- [zh] 为状态更新预留位置。 -->` | `<!-- [en] Reserve space for status updates. -->` |
+
+行段标记按原始文件计数，一对注释占两行。显示和复制时仅保留当前语言的注释，去掉标记。每对注释在两种页面各占一行。其余代码和验证条件共用，不复制第二份实现。
 
 - FE 的 index.html 可为片段，CSS 写作 @@ file state.css css，JS 写作 @@ file app.js javascript。断言总数不超过 64 条。text 为选择器匹配元素的文本子串，需要检查可见性时在 selector 加 :visible。CSS 与 JS 自动按出现顺序拼入沙箱，不引用外链、网络请求、模块导入、构建工具或持久存储。真实预览先设置 srcdoc 再插入 iframe。需要布局结果时等待布局信号。验证重要状态时同时检查预期内容和互斥状态数量。
 - BE 依赖目录只写 `deps/Cargo.toml` 和 `deps/Cargo.lock`，使用 edition 2024、标准库、Rust 1.96.0。写 `src/main.rs`、独立的逻辑模块及能检出错误的 `#[test]`。运行校验包括 fmt、Clippy、debug 和 release 测试及精确 stdout。正式答案勿引用临时目录。

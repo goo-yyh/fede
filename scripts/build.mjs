@@ -50,7 +50,7 @@ try {
     (m) => m[1],
   );
   const editions = new Set(lessons.map((entry) => entry.date)).size;
-  const expected = 2 * (1 + editions + lessons.length);
+  const expected = 2 * (1 + editions);
   if (release && (urls.length !== expected || new Set(urls).size !== urls.length))
     throw Error('Incomplete sitemap');
   for (const path of urls) {
