@@ -2,235 +2,247 @@
 {
   "date": "2026-12-17",
   "track": "be",
-  "revision": 3,
+  "revision": 4,
   "types": [
-    "源码解析",
-    "底层原理",
+    "工程实现",
     "工程难题"
   ],
   "tags": [
     "Rust",
-    "Tokio",
-    "MutexGuard"
+    "I/O",
+    "Backup"
   ],
   "sources": [
     {
-      "title": "Tokio · 1.54.2 release",
-      "url": "https://github.com/tokio-rs/tokio/releases/tag/tokio-1.54.2",
-      "date": "2026-12-11",
+      "title": "ClickHouse WAL-RUS · Fix backup and WAL handling for 0.8.0",
+      "url": "https://github.com/ClickHouse/wal-rus/commit/06e9222c1371dab25294a8a43b58853fdddce227",
+      "date": "2026-12-16",
       "accessed": "2026-12-17",
-      "status": "Fixed (unstable)",
-      "version": "1.54.2"
+      "status": "Committed to main",
+      "version": "0.8.0 (06e9222)"
     },
     {
-      "title": "Tokio · PR #8785",
-      "url": "https://github.com/tokio-rs/tokio/pull/8785",
-      "date": "2026-11-19",
-      "accessed": "2026-12-17",
-      "status": "Merged",
-      "version": "9ed48b81"
-    },
-    {
-      "title": "Tokio · Handle::cancel_op",
-      "url": "https://github.com/tokio-rs/tokio/blob/tokio-1.54.2/tokio/src/runtime/io/driver/uring.rs#L313-L346",
-      "date": "2026-12-11",
-      "accessed": "2026-12-17",
-      "status": "Source",
-      "version": "1.54.2"
-    },
-    {
-      "title": "Rust Reference · Temporary scopes",
-      "url": "https://doc.rust-lang.org/reference/destructors.html#temporary-scopes",
+      "title": "Rust · File::create_new",
+      "url": "https://doc.rust-lang.org/std/fs/struct.File.html#method.create_new",
       "date": "living",
       "accessed": "2026-12-17",
-      "status": "Reference"
+      "status": "Stable"
     },
     {
-      "title": "Rust Edition Guide · if let temporary scope",
-      "url": "https://doc.rust-lang.org/edition-guide/rust-2024/temporary-if-let-scope.html",
-      "date": "living",
-      "accessed": "2026-12-17",
-      "status": "Rust 2024"
-    },
-    {
-      "title": "Rust standard library · Mutex::lock",
-      "url": "https://doc.rust-lang.org/std/sync/struct.Mutex.html#method.lock",
+      "title": "Rust · fs::hard_link",
+      "url": "https://doc.rust-lang.org/std/fs/fn.hard_link.html",
       "date": "living",
       "accessed": "2026-12-17",
       "status": "Stable"
     }
   ],
   "zh": {
-    "title": "让 Rust 在解锁后再析构对象",
-    "summary": "一个对象保存在 Mutex<Option<T>> 中，析构时还需要访问同一把锁。请比较四种取出对象的写法，在 Drop 中用 try_lock() 检查哪些写法会返回 WouldBlock。正确的实现应能在析构时拿到锁并读到 None，重复清理也不会再次析构。",
-    "focus": "MutexGuard 的释放时机。",
-    "result": "Inline 与 IfLet 析构时仍持锁，Split 与 Scoped 已解锁。",
-    "reason": "需原生 Rust。仅验证标准库模型，未运行 Tokio 的 io_uring 驱动。"
+    "title": "防止同名备份互相覆盖",
+    "summary": "两个任务同时备份订单，可能互相覆盖。用 Rust 保存本地备份，只有写入的字节数符合预期，目录里才能出现 orders.bak。\n\n首个任务写入期间，同名请求返回 AlreadyExists。\n应收 4 字节却只收到 2 字节时，目录恢复为空。\n重试写入 ABCD 后，后续同名请求无法改写它。",
+    "focus": "独占备份名，在写入完成后发布，防止其他程序在占名后新建的文件被覆盖。",
+    "result": "同名请求返回 AlreadyExists。仅收到 2 个字节时未生成备份，重试后 4 字节的 ABCD 保持不变。",
+    "reason": "需原生 Rust 和支持硬链接的本地文件系统。本题在受控目录内验证正常返回和写入错误，未模拟断电、进程强杀或对象存储。"
   },
   "en": {
-    "title": "Drop a Rust value after releasing its lock",
-    "summary": "An object held in a Mutex<Option<T>> needs the same lock during destruction. Compare four ways to remove it. Call try_lock() inside Drop to see which return WouldBlock. A correct version must see None under the lock and never drop the object twice, even if called again.",
-    "focus": "When the MutexGuard is dropped.",
-    "result": "Inline and IfLet hold the lock during drop. Split and Scoped release it first.",
-    "reason": "Requires native Rust. Only the standard library model was tested. The Tokio io_uring driver was not run."
+    "title": "Prevent backup name collisions",
+    "summary": "Two jobs can overwrite the same backup. Use Rust to publish orders.bak only at its expected size.\n\nA rival gets AlreadyExists during the first write.\nReceiving only 2 of 4 bytes leaves the directory empty.\nAfter a retry saves ABCD, later requests cannot overwrite it.",
+    "focus": "Claim a backup name exclusively and publish the completed file without overwriting a target created after the claim.",
+    "result": "The rival gets AlreadyExists. A 2-byte input leaves no backup. The 4 bytes ABCD survive later attempts after the retry.",
+    "reason": "Requires native Rust and a local filesystem with hard links. Tests cover normal returns and write errors in a controlled directory. Power loss, forced termination and object storage are outside the example."
   },
   "mode": "documented",
   "entry": "src/main.rs",
   "environment": "Rust 1.96.0 · edition 2024 · macOS arm64",
   "checks": [],
-  "output": "Inline -> WouldBlock\nIfLet -> WouldBlock\nSplit -> Empty\nScoped -> Empty",
+  "output": "rival -> AlreadyExists\nshort -> InvalidData\npublished -> false\nlater -> AlreadyExists\nsaved -> ABCD",
   "excerpts": {
-    "src/lib.rs:14-44": "2ae6e132ba79650a",
-    "src/observation.rs:18-34": "4a18cca2fc9a0a3f",
-    "src/observation.rs:36-48": "92cee012b8058f95",
-    "tests/boundaries.rs:4-26": "905b2014933af8fc"
+    "src/backup.rs:18-43": "78ed5a993eff9a86",
+    "src/backup.rs:46-54": "467f5d4be9ec4b8f",
+    "src/main.rs:9-36": "96abbef364c7749e",
+    "src/tests.rs:36-49": "d15571d7413c53f3"
   }
 }
 ---
 
 @@ zh solution
-### 实现
-{{code:src/lib.rs:14-44}}
-{{code:src/observation.rs:18-34}}
-{{code:src/observation.rs:36-48}}
-{{code:tests/boundaries.rs:4-26}}
+### 代码
+{{code:src/backup.rs:18-43}}
+{{code:src/backup.rs:46-54}}
+{{code:src/main.rs:9-36}}
+{{code:src/tests.rs:36-49}}
 
 @@ en solution
-### Implementation
-{{code:src/lib.rs:14-44}}
-{{code:src/observation.rs:18-34}}
-{{code:src/observation.rs:36-48}}
-{{code:tests/boundaries.rs:4-26}}
+### Code
+{{code:src/backup.rs:18-43}}
+{{code:src/backup.rs:46-54}}
+{{code:src/main.rs:9-36}}
+{{code:src/tests.rs:36-49}}
 
-@@ file src/lib.rs rust
-mod observation;
-pub use observation::{Observation, observe};
+@@ file src/backup.rs rust
+use std::fs::{self, File};
+use std::io::{self, ErrorKind, Read};
+use std::path::{Path, PathBuf};
 
-use std::sync::Mutex;
-
-#[derive(Debug, Copy, Clone)]
-pub enum Case {
-    Inline,
-    IfLet,
-    Split,
-    Scoped,
+#[derive(Debug)]
+pub struct Backup {
+    file: File,
+    part: PathBuf,
+    target: PathBuf,
 }
 
-pub fn remove<T>(slot: &Mutex<Option<T>>, case: Case) {
-    match case {
-        Case::Inline => {
-            // [zh] take 移走值，临时守卫活到语句末尾。
-            // [en] The guard outlives the call to drop.
-            drop(slot.lock().unwrap().take());
+impl Backup {
+    pub fn reserve(dir: &Path, name: &str) -> io::Result<Self> {
+        if name.is_empty() || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+            return Err(ErrorKind::InvalidInput.into());
         }
-        Case::IfLet => {
-            // [zh] 匹配成功时，守卫覆盖整个分支。
-            // [en] A match keeps the guard through this branch.
-            if let Some(value) = slot.lock().unwrap().take() {
-                drop(value);
-            }
-        }
-        Case::Split => {
-            // [zh] 这条语句结束时释放临时守卫。
-            // [en] The temporary guard drops at the semicolon.
-            let removed = slot.lock().unwrap().take();
-            drop(removed);
-        }
-        Case::Scoped => {
-            // [zh] 只有取出的值离开内层作用域。
-            // [en] Only the value leaves the block.
-            let removed = {
-                let mut guard = slot.lock().unwrap();
-                guard.take()
-            };
-            drop(removed);
-        }
-    }
-}
 
-@@ file src/observation.rs rust
-use crate::{Case, remove};
-use std::sync::{Arc, Mutex, TryLockError, Weak, mpsc};
-
-#[derive(Debug, PartialEq, Eq)]
-pub enum Observation {
-    WouldBlock,
-    Empty,
-    Occupied,
-    Poisoned,
-    OwnerGone,
-}
-
-struct Item {
-    slot: Weak<Mutex<Option<Item>>>,
-    tx: mpsc::Sender<Observation>,
-}
-
-impl Drop for Item {
-    fn drop(&mut self) {
-        use Observation::*;
-        // [zh] 用 try_lock 探测重入，避免等待自己持有的锁。
-        // [en] Probe without waiting on our own lock.
-        let seen = match self.slot.upgrade() {
-            None => OwnerGone,
-            Some(slot) => match slot.try_lock() {
-                Ok(guard) if guard.is_none() => Empty,
-                Ok(_) => Occupied,
-                Err(TryLockError::WouldBlock) => WouldBlock,
-                Err(TryLockError::Poisoned(_)) => Poisoned,
-            },
+        // [zh] 创建临时文件即占名。只有创建成功的一方才负责清理。
+        // [en] Creating the file claims the name. Only its creator may clean it up.
+        let part = dir.join(format!("{name}.part"));
+        let slot = Self {
+            file: File::create_new(&part)?,
+            part,
+            target: dir.join(format!("{name}.bak")),
         };
-        let _ = self.tx.send(seen);
+        if slot.target.try_exists()? {
+            return Err(ErrorKind::AlreadyExists.into());
+        }
+        Ok(slot)
+    }
+
+    pub fn save(mut self, mut input: impl Read, size: u64) -> io::Result<()> {
+        // [zh] 提前读到 EOF 也可能复制成功，发布前要核对字节数。
+        // [en] A short read ending at EOF can still count as a successful copy.
+        if io::copy(&mut input, &mut self.file)? != size {
+            return Err(ErrorKind::InvalidData.into());
+        }
+        self.file.sync_all()?;
+
+        // [zh] 占名后若有其他程序创建了目标文件，硬链接会失败并保留原件。
+        // [en] If another program created the target, linking fails and preserves it.
+        fs::hard_link(&self.part, &self.target)
     }
 }
 
-pub fn observe(case: Case) -> Observation {
-    let slot = Arc::new(Mutex::new(None));
-    let (tx, rx) = mpsc::channel();
-    *slot.lock().unwrap() = Some(Item {
-        slot: Arc::downgrade(&slot),
-        tx,
-    });
-    remove(&slot, case);
-    let seen = rx.try_recv().expect("missing drop observation");
-    assert_eq!(rx.try_recv(), Err(mpsc::TryRecvError::Disconnected));
-    assert!(slot.try_lock().expect("guard still alive").is_none());
-    seen
+impl Drop for Backup {
+    fn drop(&mut self) {
+        // [zh] 出错时释放占用，成功时只移除临时文件名。
+        // [en] Release the claim on failure. On success the final link survives.
+        if let Err(error) = fs::remove_file(&self.part) {
+            eprintln!("{} {error}", self.part.display());
+        }
+    }
 }
 
 @@ file src/main.rs rust
-use drop_order::{Case::*, observe};
+mod backup;
+mod scratch;
 
-fn main() {
-    for case in [Inline, IfLet, Split, Scoped] {
-        println!("{case:?} -> {:?}", observe(case));
+use backup::Backup;
+use std::fs::{self, File};
+use std::io;
+use std::path::Path;
+
+fn demo(dir: &Path) -> io::Result<()> {
+    let first = Backup::reserve(dir, "orders")?;
+    let rival = Backup::reserve(dir, "orders").unwrap_err();
+    println!("rival -> {:?}", rival.kind());
+
+    let short = first.save(&b"AB"[..], 4).unwrap_err();
+    println!("short -> {:?}", short.kind());
+    println!("published -> {}", dir.join("orders.bak").try_exists()?);
+
+    Backup::reserve(dir, "orders")?.save(&b"ABCD"[..], 4)?;
+    let later = Backup::reserve(dir, "orders").unwrap_err();
+    println!("later -> {:?}", later.kind());
+    println!("saved -> {}", fs::read_to_string(dir.join("orders.bak"))?);
+    Ok(())
+}
+
+fn main() -> io::Result<()> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    match args.as_slice() {
+        [] => scratch::run("demo", demo),
+        [source, dir, name] => {
+            let file = File::open(source)?;
+            let size = file.metadata()?.len();
+            Backup::reserve(Path::new(dir), name)?.save(file, size)
+        }
+        _ => Err(io::Error::other("usage: backup-slot SOURCE DIR NAME")),
     }
 }
 
-@@ file tests/boundaries.rs rust
-use drop_order::{Case::*, Observation::*, observe, remove};
-use std::sync::Mutex;
+#[cfg(test)]
+mod tests;
+
+@@ file src/tests.rs rust
+use super::*;
+use io::ErrorKind::{AlreadyExists, InvalidData, InvalidInput};
 
 #[test]
-fn inline_drops_before_unlock() {
-    assert_eq!(observe(Inline), WouldBlock);
+fn only_the_owner_can_release_a_claim() -> io::Result<()> {
+    scratch::run("claim", |dir| {
+        let first = Backup::reserve(dir, "orders")?;
+        std::thread::scope(|scope| {
+            let rival = scope.spawn(|| Backup::reserve(dir, "orders"));
+            assert_eq!(rival.join().unwrap().unwrap_err().kind(), AlreadyExists);
+        });
+        assert!(dir.join("orders.part").try_exists()?);
+        assert!(!dir.join("orders.bak").try_exists()?);
+        drop(first);
+        Backup::reserve(dir, "orders")?;
+        Ok(())
+    })
 }
 
 #[test]
-fn successful_if_let_keeps_the_guard() {
-    assert_eq!(observe(IfLet), WouldBlock);
+fn a_short_copy_leaves_the_name_free() -> io::Result<()> {
+    scratch::run("short", |dir| {
+        let slot = Backup::reserve(dir, "orders")?;
+        assert_eq!(slot.save(&b"AB"[..], 4).unwrap_err().kind(), InvalidData);
+        assert_eq!(fs::read_dir(dir)?.count(), 0);
+
+        Backup::reserve(dir, "orders")?.save(&b"ABCD"[..], 4)?;
+        let err = Backup::reserve(dir, "orders").unwrap_err();
+        assert_eq!(err.kind(), AlreadyExists);
+        assert_eq!(fs::read(dir.join("orders.bak"))?, b"ABCD");
+        assert_eq!(fs::read_dir(dir)?.count(), 1);
+        Ok(())
+    })
 }
 
 #[test]
-fn split_and_scoped_release_first() {
-    assert_eq!(observe(Split), Empty);
-    assert_eq!(observe(Scoped), Empty);
+fn a_late_file_must_survive() -> io::Result<()> {
+    scratch::run("late", |dir| {
+        let slot = Backup::reserve(dir, "orders")?;
+        let path = dir.join("orders.bak");
+        fs::write(&path, b"original")?;
+        assert_eq!(slot.save(&b"new"[..], 3).unwrap_err().kind(), AlreadyExists);
+        assert_eq!(fs::read(path)?, b"original");
+        assert!(!dir.join("orders.part").try_exists()?);
+        let err = Backup::reserve(dir, "../orders").unwrap_err();
+        assert_eq!(err.kind(), InvalidInput);
+        Ok(())
+    })
 }
 
-#[test]
-fn second_removal_is_harmless() {
-    let slot = Mutex::new(Some(String::from("job")));
-    remove(&slot, Scoped);
-    remove(&slot, Scoped);
-    assert!(slot.try_lock().unwrap().is_none());
+@@ file src/scratch.rs rust
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+struct Scratch(PathBuf);
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.0).unwrap();
+    }
+}
+
+pub fn run(label: &str, f: impl FnOnce(&Path) -> io::Result<()>) -> io::Result<()> {
+    let id = std::process::id();
+    let path = std::env::temp_dir().join(format!("backup-{id}-{label}"));
+    fs::create_dir(&path)?;
+    let dir = Scratch(path);
+    f(&dir.0)
 }

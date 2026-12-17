@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "drop-order"
+name = "backup-slot"
 version = "0.1.0"
