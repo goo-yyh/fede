@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "fe",
-  "revision": 9,
+  "revision": 10,
   "types": [
     "工程实现",
     "工程难题"
@@ -24,9 +24,9 @@
     {
       "title": "GenOffice Whiteboard · Board-wide line jumps, PR #3212",
       "url": "https://github.com/genspark-ai/genoffice/pull/3212",
-      "date": "2026-12-14",
-      "accessed": "2026-12-17",
-      "status": "Open proposal at review time. The sample implements a subset for grid-aligned orthogonal connectors."
+      "date": "2026-12-17",
+      "accessed": "2026-12-18",
+      "status": "Merged on December 17. The sample implements a subset for grid-aligned orthogonal connectors."
     },
     {
       "title": "MDN · SVGGraphicsElement.getScreenCTM",
@@ -45,14 +45,14 @@
   ],
   "zh": {
     "title": "给流程图白板加上自动跨线桥",
-    "summary": "流程图里，两条互不相连的线交叉成「十」字，容易被误认为一个可以转向的路口。在 SVG 网格白板上拖出先横后竖的折线，拖动时只更新新线。\n\n新线穿过旧线时，只有新线像小桥一样拱起。\n交点是任一条线的端点或拐角时，不加桥。\n点 Gap，4 座桥变成缺口。点 Undo 撤销丁字支线后仍有 4 个缺口。",
+    "summary": "画流程图时，两条互不相连的线交叉成「十」字，读图的人很容易在这里拐错弯。请给网格白板加上跨线标记，让人分清哪里只是路过，哪里可以转向。\n从一个网格点拖到另一个点，画出先横后竖的折线。点 Example 可以恢复示例图，图里有 4 处交叉，最后一条支线恰好停在旧线上。\n\n拖动时只更新新线，穿过旧线的部分像小桥一样拱起。\n碰到任一条线的端点或拐角时不加桥，示例里的丁字支线也不加桥。\n点 Gap，4 座桥变成缺口。点 Undo 撤销丁字支线后仍有 4 个缺口。",
     "focus": "按绘制顺序分配正交交叉点，把命中位置按行进方向排序，切换跨线样式时复用原始几何。",
     "result": "示例中有 4 处交叉，末尾的丁字支线不增加桥数。撤销支线再撤销下一条线后剩 2 处交叉。",
     "reason": ""
   },
   "en": {
     "title": "Add automatic line jumps to a diagram editor",
-    "summary": "In a flowchart, a crossing can look like a junction. On an SVG grid, drag to draw a line horizontally then vertically, updating only the new line.\n\nOnly the new line arches over the old one.\nNeither line arches at an endpoint or bend.\nGap turns 4 arcs into gaps. Undo removes the T-junction but leaves all 4 gaps.",
+    "summary": "A crossing in a flowchart can look like a junction and send a reader down the wrong path. Mark crossings on a grid so readers can tell where to turn.\nDrag between grid points to draw a line horizontally then vertically. Click Example to restore the diagram with 4 crossings and a final branch that ends on an existing line.\n\nOnly the new line changes during a drag. It arches over the lines it crosses.\nNeither line gets an arch at an endpoint or bend, including the T-junction in the example.\nClick Gap to turn the 4 arcs into gaps. Click Undo to remove the final branch and keep all 4 gaps.",
     "focus": "Assign orthogonal crossings in drawing order, sort along each directed run and reuse the original geometry for different jump styles.",
     "result": "The sample has 4 crossings. Undoing the final T-junction leaves the count unchanged, then undoing one more connector leaves 2 crossings.",
     "reason": ""

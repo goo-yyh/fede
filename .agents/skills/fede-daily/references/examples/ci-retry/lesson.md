@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "be",
-  "revision": 7,
+  "revision": 8,
   "types": [
     "工程实现"
   ],
@@ -31,14 +31,14 @@
   ],
   "zh": {
     "title": "为 CI 流水线实现失败隔离与选择性重试",
-    "summary": "这条 CI 流水线一遇到构建失败就停了，开发者得等构建修好才知道文档里有没有失效链接。用 Rust 实现一个按依赖顺序逐项执行任务的调度器，让文档检查能独立完成。\n\n构建失败时，跳过依赖它的测试和打包。\n照常生成文档并检查链接，首轮保留构建退出码 7。\n输入不变时自动重试一次，只运行构建、测试和打包，全部通过后以 0 退出。",
+    "summary": "提交代码后，构建一失败，整条 CI 流水线就停了，开发者得等构建修好才知道文档链接有没有问题。用 Rust 实现一个按依赖顺序逐项执行任务的调度器，让不受影响的任务继续运行。\n例如，构建完成后才能测试，文档生成后才能检查链接，两边都通过后才能打包。模拟第一次构建返回退出码 7，重试时构建成功。\n\n首轮跳过测试和打包。\n文档生成和链接检查照常完成，首轮报告仍保留构建的退出码 7。\n输入不变时自动重试一次，只运行构建、测试和打包，全部通过后以 0 退出。",
     "focus": "按依赖图阻塞失败任务的所有下游，保留独立分支的成功记录供同一份输入重试。",
     "result": "首轮构建失败，文档和链接检查完成，本轮状态码为 7。重试只启动构建、测试和打包，最终退出码为 0。",
     "reason": "需原生 Rust。无参数示例模拟任务退出码。串行调度、阻塞报告和一次自动重试由本题设定，成功记录只保存在进程内。"
   },
   "en": {
     "title": "Isolate CI failures and retry only unfinished tasks",
-    "summary": "A failed build stops CI before it checks the docs for broken links. Write a Rust runner that executes tasks one at a time in dependency order.\n\nA failed build blocks tests and packaging.\nDocs and link checks still run. The first report keeps the build’s exit code of 7.\nWith inputs unchanged, automatically retry only the build, tests and packaging once. Exit with 0 on success.",
+    "summary": "A failed build stops the entire CI pipeline, so developers must fix the build before they can find broken links in the docs. Write a Rust runner that executes tasks one at a time in dependency order and lets independent tasks continue.\nTests need a build, link checks need generated docs, and both must pass before packaging. Simulate a build that exits with code 7 on the first try and succeeds on retry.\n\nSkip tests and packaging on the first attempt.\nGenerate the docs and check their links. The first report keeps the build’s exit code of 7.\nWith inputs unchanged, retry only the build, tests and packaging once. Exit with 0 on success.",
     "focus": "Block all descendants of a failed task and reuse successes from independent branches on retry with the same inputs.",
     "result": "The build fails but the docs and link check finish, leaving the first attempt with code 7. Only the build, tests and packaging run on retry, and the process exits with 0.",
     "reason": "Requires native Rust. The default example simulates task exit codes. This runner uses serial execution, reports blocked tasks and retries once, keeping successes in memory for this process only."

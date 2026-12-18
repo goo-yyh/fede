@@ -4,8 +4,9 @@
  * @param {{path:string,language:string,content:string}[]} files
  * @param {string} [session]
  * @param {string} [libraries]
+ * @param {'zh'|'en'} [lang] Default for examples without an explicit document language.
  */
-export function buildPreview(files, session = '', libraries = '') {
+export function buildPreview(files, session = '', libraries = '', lang = 'en') {
   const html = files.find((file) => file.path === 'index.html')?.content;
   if (!html || !/^[a-z0-9-]*$/i.test(session)) throw new Error('Invalid preview');
   const by = (language) => files.filter((f) => f.language === language).map((f) => f.content);
@@ -17,6 +18,7 @@ export function buildPreview(files, session = '', libraries = '') {
     .map((src) => '<script>' + src.replace(/<\/script/gi, '<\\/script') + '</script>')
     .join('\n');
   const monitor = `<script>(() => {
+    document.documentElement.lang ||= '${lang === 'zh' ? 'zh' : 'en'}';
     const send = (type, message = '') => parent.postMessage({session:'${session}', type, message:String(message).slice(0,500)}, '*');
     addEventListener('error', event => send('error', event.message));
     addEventListener('unhandledrejection', event => send('error', event.reason));

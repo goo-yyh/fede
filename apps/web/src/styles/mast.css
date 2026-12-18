@@ -1,69 +1,161 @@
-header.mast {
+.mast {
   position: fixed;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  right: max(16px, env(safe-area-inset-right));
   z-index: 20;
-  inset: 0 0 auto;
-  background: var(--paper);
-  transform: translateY(-100%);
-  transition: transform 180ms ease;
-}
-header.mast:has(#mast-toggle[aria-expanded='true']) {
-  transform: translateY(0);
-  box-shadow: 0 5px 18px #201f1d08;
-}
-.mast .navwrap {
-  height: 62px;
-}
-.desk .navwrap {
-  width: calc(100% - 2 * clamp(24px, 2.5vw, 36px));
-}
-/* Only the top edge and the grip receive pointer events when closed. */
-header.mast::after {
-  content: '';
-  position: absolute;
-  inset: 100% 0 auto;
-  height: 11px;
+  font-size: 14px;
+  line-height: 1.4;
 }
 #mast-toggle {
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1;
-  width: 60px;
-  height: 16px;
-  border-radius: 0 0 8px 8px;
-  outline-offset: -2px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: #565550;
+  opacity: 0.62;
   touch-action: manipulation;
+  transition:
+    opacity 150ms,
+    background 150ms;
 }
-#mast-toggle::before {
+#mast-toggle:is(:hover, :focus-visible, [aria-expanded='true']) {
+  opacity: 1;
+  color: var(--ink);
+  background: #f3f2ef;
+}
+#mast-toggle[aria-expanded='false'] svg + svg,
+#mast-toggle[aria-expanded='true'] svg:first-child {
+  display: none;
+}
+.navwrap {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  width: 200px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: white;
+  box-shadow:
+    0 6px 24px #201f1d12,
+    0 1px 4px #201f1d08;
+  transform-origin: bottom right;
+  transition:
+    visibility 130ms,
+    opacity 130ms,
+    transform 130ms;
+}
+#mast-toggle[aria-expanded='false'] + .navwrap {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(4px) scale(0.98);
+}
+/* Keep the gap between the menu and its trigger traversable. */
+.navwrap::after {
   content: '';
-  display: block;
-  width: 34px;
-  height: 4px;
-  margin: auto;
-  border-radius: 2px;
-  background: #cfccc5;
+  position: absolute;
+  right: 0;
+  top: 100%;
+  width: 100%;
+  height: 10px;
 }
-#mast-toggle:is(:hover, :focus-visible)::before {
-  background: var(--accent);
+.navwrap a {
+  display: flex;
+  align-items: center;
+  padding: 0 11px;
+  min-height: 38px;
+  border-radius: 7px;
+  outline-offset: -2px;
+  gap: 10px;
+  font-weight: 540;
 }
-@media (max-width: 740px) {
-  .desk .navwrap {
-    width: calc(100% - 32px);
-  }
+.navwrap a:hover {
+  color: var(--ink);
+  background: #f6f5f2;
+}
+.navwrap .brand {
+  gap: 0;
+  font-size: 18px;
+  font-weight: 760;
+  letter-spacing: -0.9px;
+  margin-bottom: 4px;
+}
+.brand img {
+  margin-right: 8px;
+}
+.brand span {
+  color: var(--accent);
+  font-weight: 600;
+}
+.navwrap a[aria-current] {
+  color: var(--accent);
+  background: #fbf1ed;
+}
+.navwrap a[aria-current]::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  margin-left: auto;
+  background: currentColor;
+  border-radius: 50%;
+}
+.utilities {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #565550;
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 5px;
+}
+.utilities a {
+  gap: 7px;
 }
 @media (pointer: coarse) {
   #mast-toggle {
-    height: 24px;
+    width: 44px;
+    height: 44px;
+    opacity: 0.85;
+  }
+  .navwrap a {
+    min-height: 42px;
+  }
+}
+@media (max-height: 310px) {
+  .navwrap {
+    max-height: calc(100dvh - 80px);
+    overflow: auto;
   }
 }
 @media (scripting: none) {
-  header.mast {
+  .mast,
+  #mast-toggle[aria-expanded='false'] + .navwrap {
     position: static;
+    visibility: visible;
+    pointer-events: auto;
     transform: none;
+    opacity: 1;
+    max-height: none;
   }
-  header.mast::after,
-  #mast-toggle {
+  #mast-toggle,
+  .navwrap::after {
     display: none;
+  }
+  .navwrap,
+  .navwrap nav {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    width: auto;
+    box-shadow: none;
+  }
+  .utilities {
+    padding: 0;
+    margin: 0;
+    border: 0;
   }
 }

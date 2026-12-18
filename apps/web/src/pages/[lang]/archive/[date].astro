@@ -1,8 +1,8 @@
 ---
 import Layout from '../../../components/Layout.astro';
-import Icon from '../../../components/Icon.astro';
+import DatePicker from '../../../components/DatePicker.astro';
 import Desk from '../../../components/Desk.astro';
-import { langs, editions, type Lang, archiveUrl } from '../../../lib/content';
+import { langs, editions, type Lang } from '../../../lib/content';
 
 export function getStaticPaths() {
   return langs.flatMap((lang) =>
@@ -28,130 +28,6 @@ const title = [zh ? '历史' : 'History', pair[0].date].join(' · ');
   description={pair.map((entry) => entry[l].title).join(' · ')}
 >
   <Desk lang={l} pair={pair}>
-    <nav id="date-picker" class="date-picker" aria-label={zh ? '选择日期和技术' : 'Date and topic'}>
-      <a
-        class="older"
-        aria-label={zh ? '上一期' : 'Previous edition'}
-        href={page < editions.length ? archiveUrl(l, page + 1) : undefined}
-        aria-disabled={page === editions.length}
-      >
-        <Icon name="down" size={17} />
-      </a>
-      <label>
-        <Icon name="calendar" size={15} />
-        <select name="date" aria-label={zh ? '日期' : 'Date'} disabled>
-          {editions.map(([fe, be], i) => (
-            <option
-              value={fe.date}
-              selected={page === i + 1}
-              data-url={archiveUrl(l, i + 1)}
-              data-fe={JSON.stringify(fe.tags)}
-              data-be={JSON.stringify(be.tags)}
-            >
-              {fe.date}
-            </option>
-          ))}
-        </select>
-      </label>
-      <a
-        class="newer"
-        aria-label={zh ? '下一期' : 'Next edition'}
-        href={page > 1 ? archiveUrl(l, page - 1) : undefined}
-        aria-disabled={page === 1}
-      >
-        <Icon name="down" size={17} />
-      </a>
-      <label class="topics" hidden>
-        <select name="tag" aria-label={zh ? '技术标签' : 'Topic'}>
-          <option value="">{zh ? '全部技术' : 'All topics'}</option>
-        </select>
-      </label>
-    </nav>
+    <DatePicker lang={l} page={page} />
   </Desk>
-  <script>
-    import '../../../lib/archive';
-  </script>
 </Layout>
-
-<style>
-  .date-picker {
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 48px;
-    padding: 8px 8px 0;
-    font-size: 13px;
-    color: var(--muted);
-    border-bottom: 1px solid var(--line);
-  }
-  a,
-  label {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 0;
-    height: 36px;
-  }
-  a {
-    width: 36px;
-    flex-shrink: 0;
-    border-radius: 6px;
-  }
-  a[href]:hover {
-    background: #eeede9;
-  }
-  a:not([href]) {
-    opacity: 0.3;
-    pointer-events: none;
-  }
-  .older :global(svg) {
-    transform: rotate(90deg);
-  }
-  .newer :global(svg) {
-    transform: rotate(-90deg);
-  }
-  label {
-    gap: 6px;
-  }
-  select {
-    height: 100%;
-    max-width: 100%;
-    padding: 0;
-    color: var(--ink);
-    text-overflow: ellipsis;
-  }
-  select[name='date'] {
-    font: 13px var(--mono);
-    flex-shrink: 0;
-  }
-  select:enabled:hover {
-    color: var(--accent);
-  }
-  select:disabled {
-    appearance: none;
-    opacity: 1;
-    -webkit-text-fill-color: currentColor;
-    cursor: default;
-  }
-  .topics {
-    max-width: min(34vw, 170px);
-  }
-  .topics::before {
-    content: '';
-    height: 14px;
-    border-left: 1px solid var(--line);
-    margin: 0 8px;
-  }
-  @media (max-width: 400px) {
-    a {
-      width: 32px;
-    }
-    .topics::before {
-      margin: 0 3px;
-    }
-    select[name='date'] {
-      font-size: 12px;
-    }
-  }
-</style>

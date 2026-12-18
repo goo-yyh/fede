@@ -33,9 +33,9 @@ function switchTo(track: string, selector: string) {
   if (track) url.searchParams.set('track', track);
   else url.searchParams.delete('track');
   history.replaceState(history.state, '', url);
-  layout();
-  document.dispatchEvent(new Event('fede:track'));
   const active = panels.find((p) => p.track === current);
+  if (active && !compact.matches) active.source.resize(layout);
+  else layout();
   active?.root.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
 }
 layout();

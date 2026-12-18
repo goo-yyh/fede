@@ -1,0 +1,80 @@
+---
+import Icon from './Icon.astro';
+import { editions, type Lang, archiveUrl } from '../lib/content';
+import '../styles/calendar.css';
+interface Props {
+  lang: Lang;
+  page: number;
+}
+const { lang, page } = Astro.props;
+const zh = lang === 'zh';
+const days = editions.map(([fe, be]) => ({ date: fe.date, fe: fe[lang].title, be: be[lang].title }));
+const current = days[page - 1].date;
+const weekdays = zh
+  ? ['一', '二', '三', '四', '五', '六', '日']
+  : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+const label = zh ? '选择历史日期' : 'Choose edition';
+---
+
+<nav
+  id="date-picker"
+  popover="auto"
+  aria-label={label}
+  data-current={current}
+  data-editions={JSON.stringify(days)}
+>
+  <div class="month-bar">
+    <strong aria-live="polite"></strong>
+    <button class="prev-month" aria-label={zh ? '上一个有题目的月份' : 'Previous published month'}>
+      <Icon name="down" />
+    </button>
+    <button class="next-month" aria-label={zh ? '下一个有题目的月份' : 'Next published month'}>
+      <Icon name="down" />
+    </button>
+    <button popovertarget="date-picker" popovertargetaction="hide" aria-label={zh ? '关闭' : 'Close'}>
+      <Icon name="close" />
+    </button>
+  </div>
+  <div class="weekdays" aria-hidden="true">
+    {weekdays.map((day) => (
+      <span>{day}</span>
+    ))}
+  </div>
+  <div class="days"></div>
+  <div class="edition-preview">
+    <div>
+      <b>{zh ? '前端' : 'FE'}</b>
+      <span></span>
+    </div>
+    <div class="be">
+      <b>{zh ? '后端' : 'BE'}</b>
+      <span></span>
+    </div>
+  </div>
+  <div class="edition-links" hidden={days.length === 1}>
+    <a
+      class="older"
+      href={page < days.length ? archiveUrl(lang, page + 1) : undefined}
+      aria-disabled={page === days.length}
+    >
+      <Icon name="down" size={14} />
+      {zh ? '上一期' : 'Previous edition'}
+    </a>
+    <a class="newer" href={page > 1 ? archiveUrl(lang, page - 1) : undefined} aria-disabled={page === 1}>
+      {zh ? '下一期' : 'Next edition'}
+      <Icon name="down" size={14} />
+    </a>
+  </div>
+</nav>
+<noscript>
+  <nav aria-label={label} class="date-links">
+    {days.map(({ date }, i) => (
+      <a href={archiveUrl(lang, i + 1)} aria-current={date === current ? 'date' : undefined}>
+        {date}
+      </a>
+    ))}
+  </nav>
+</noscript>
+<script>
+  import '../lib/archive';
+</script>

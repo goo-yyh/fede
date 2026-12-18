@@ -10,6 +10,7 @@ export function workspace(root: HTMLElement) {
   const tree = get('tree'),
     editor = root.querySelector<HTMLElement>('.editor')!;
   const treeButton = root.querySelector<HTMLButtonElement>('.toggle-tree')!;
+  const copy = get<HTMLButtonElement>('copy');
   const wrap = root.querySelector<HTMLButtonElement>('.wrap')!;
   const result = root.querySelector<HTMLButtonElement>('.show-result')!;
   const restart = get<HTMLButtonElement>('restart');
@@ -67,7 +68,9 @@ export function workspace(root: HTMLElement) {
     if (!next) return;
     stop();
     active = next;
-    get('path').textContent = active.dataset.label ?? path;
+    const display = active.dataset.label ?? path;
+    get('path').textContent = display;
+    get('path').title = display;
     wrap.hidden = active === question;
     const group = links.find((a) => a.dataset.path === path)?.closest('details');
     if (group) group.open = true;
@@ -98,6 +101,36 @@ export function workspace(root: HTMLElement) {
     );
     pendingLine = 0;
   }
+  // A wider editor wraps fewer lines and can clamp scrollTop. Keep the same
+  // line in view and restore the exact split position if the reader didn't move.
+  let split:
+    { view: HTMLElement; top: number; left: number; wideTop: number; wideLeft: number } | undefined;
+  function resize(layout: () => void) {
+    if (editor.hidden) return layout();
+    const view = active.querySelector('pre') ?? active;
+    const { scrollTop: top, scrollLeft: left } = view;
+    const atEnd = top > 0 && top + view.clientHeight >= view.scrollHeight - 1;
+    const y = view.getBoundingClientRect().top;
+    const line =
+      top && !atEnd
+        ? [...view.querySelectorAll('.line')].find((row) => row.getBoundingClientRect().bottom > y)
+        : null;
+    const offset = line ? y - line.getBoundingClientRect().top : 0;
+    layout();
+    if (split?.view === view && top === split.wideTop && left === split.wideLeft) {
+      view.scrollTo(split.left, split.top);
+    } else if (atEnd) {
+      view.scrollTop = view.scrollHeight;
+    } else if (line) {
+      view.scrollTop +=
+        line.getBoundingClientRect().top -
+        view.getBoundingClientRect().top +
+        Math.min(offset, line.clientHeight - 1);
+    }
+    split = root.classList.contains('solo')
+      ? { view, top, left, wideTop: view.scrollTop, wideLeft: view.scrollLeft }
+      : undefined;
+  }
   const params = new URLSearchParams(location.search);
   const target = files.find((f) => f.dataset.file === params.get(prefix + 'file'))?.dataset.file;
   document.documentElement.classList.add('interactive');
@@ -126,13 +159,17 @@ export function workspace(root: HTMLElement) {
   };
   wrap.onclick = () => wrap.setAttribute('aria-pressed', String(editor.classList.toggle('wrapped')));
   let copiedTimer = 0;
-  get('copy').onclick = async () => {
+  copy.onclick = async () => {
     try {
       await navigator.clipboard.writeText(active === question ? questionMarkdown() : sourceText(active));
-      const label = get('copy').querySelector('span')!;
+      const label = copy.querySelector('span')!;
+      copy.classList.add('copied');
       label.textContent = zh ? '已复制' : 'Copied';
       clearTimeout(copiedTimer);
-      copiedTimer = window.setTimeout(() => (label.textContent = zh ? '复制' : 'Copy'), 1400);
+      copiedTimer = window.setTimeout(() => {
+        copy.classList.remove('copied');
+        label.textContent = zh ? '复制' : 'Copy';
+      }, 1400);
     } catch {
       msg(
         zh ? '无法访问剪贴板，请选中代码手动复制。' : 'Clipboard unavailable. Select and copy the text.',
@@ -180,7 +217,7 @@ export function workspace(root: HTMLElement) {
       view.title = zh ? '运行预览' : 'Live preview';
       view.sandbox.add('allow-scripts');
       view.referrerPolicy = 'no-referrer';
-      view.srcdoc = buildPreview(data, ticket, library);
+      view.srcdoc = buildPreview(data, ticket, library, config.l);
       frame = view;
       stage.append(view);
     } catch {
@@ -216,6 +253,7 @@ export function workspace(root: HTMLElement) {
     'srcdoc' in HTMLIFrameElement.prototype &&
     !!globalThis.crypto?.randomUUID;
   if (supported) {
+    get('mode-label').textContent = zh ? '运行预览' : 'Preview';
     run.hidden = false;
     run.onclick = start;
     restart.onclick = start;
@@ -234,7 +272,8 @@ export function workspace(root: HTMLElement) {
   }
   get('stop').onclick = back;
   root.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && !demo.hidden) back();
+    // Escape dismisses an open popover before it exits the preview underneath.
+    if (ev.key === 'Escape' && !demo.hidden && !document.querySelector(':popover-open')) back();
   });
-  return { stop, align };
+  return { stop, align, resize };
 }

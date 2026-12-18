@@ -1,0 +1,188 @@
+/* The date shares the identity column with the file tree toggle. */
+.panel-identity:has(.date-toggle) {
+  gap: 4px;
+  padding-inline: 9px 4px;
+}
+.reader .date-toggle {
+  gap: 4px;
+  padding: 5px;
+  color: var(--muted);
+  font: 500 11px var(--mono);
+}
+.reader .date-toggle:is(:hover, :focus-visible) {
+  background: var(--tint);
+  color: var(--accent);
+}
+@container (width < 920px) {
+  .date-toggle:lang(en) time span {
+    display: none;
+  }
+}
+@container (width < 820px) {
+  .date-toggle time span {
+    display: none;
+  }
+}
+@container (540px < width <= 615px) {
+  .reader:lang(en):has(.date-toggle) :is(.panel-identity, .editor) {
+    --tree-width: 176px;
+  }
+}
+@container (max-width: 615px) {
+  .date-toggle time {
+    display: none;
+  }
+}
+@media (max-width: 839px) {
+  .panel-identity:has(.date-toggle) {
+    width: auto;
+    padding-inline: 5px 2px;
+    gap: 1px;
+  }
+}
+@media (max-width: 400px) {
+  .panel-identity:has(.date-toggle) .switcher button {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 369px) {
+  .panel-bar:has(.date-toggle) :is(.wrap, .copy, .date-toggle, .toggle-tree) {
+    min-width: 28px;
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 345px) {
+  .panel-bar:has(.date-toggle) .current-path {
+    margin-left: 2px;
+    padding-right: 1px;
+    font-size: 11px;
+  }
+}
+#date-picker {
+  position: fixed;
+  --width: min(320px, 100vw - 20px);
+  inset: 54px auto auto var(--left);
+  margin: 0;
+  width: var(--width);
+  max-height: calc(100dvh - 64px);
+  overscroll-behavior: contain;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--ink);
+  background: white;
+  box-shadow:
+    0 6px 24px #201f1d12,
+    0 1px 4px #201f1d08;
+  font-size: 13px;
+  line-height: 1.5;
+}
+#date-picker :is(button, a) {
+  border-radius: 7px;
+  outline-offset: -2px;
+}
+#date-picker :is(button:enabled, a[href]):hover {
+  background: #f4f3ef;
+  color: var(--ink);
+}
+#date-picker .days a[href]:hover {
+  color: var(--accent);
+  background: #fbede7;
+}
+.month-bar,
+.edition-links,
+.edition-links a {
+  display: flex;
+  align-items: center;
+}
+.month-bar strong {
+  margin: 0 auto 0 8px;
+  font-size: 15px;
+  font-weight: 630;
+}
+.month-bar button {
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
+}
+.month-bar button:disabled,
+.edition-links a:not([href]) {
+  opacity: 0.36;
+  cursor: default;
+}
+:is(.older, .prev-month) svg {
+  transform: rotate(90deg);
+}
+:is(.newer, .next-month) svg {
+  transform: rotate(-90deg);
+}
+.days,
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.weekdays {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 10px 0 4px;
+}
+.days > * {
+  margin: 2px;
+  line-height: 33px;
+}
+.days span {
+  color: #b4b2ad;
+}
+.days a {
+  font-weight: 620;
+  background: #f9f9f7;
+}
+#date-picker .days a[aria-current='date'],
+#date-picker .days a[aria-current='date']:hover {
+  background: var(--accent);
+  color: white;
+  outline-color: var(--ink);
+}
+.edition-preview {
+  border-top: 1px solid var(--line);
+  margin: 10px 4px 0;
+  padding: 10px 3px 3px;
+  display: grid;
+  gap: 6px;
+}
+.edition-preview div {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.edition-preview b {
+  flex: none;
+  font-size: 12px;
+  font-weight: 640;
+  color: var(--accent);
+}
+.edition-preview span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.edition-links {
+  justify-content: space-between;
+  margin-top: 8px;
+}
+.edition-links a {
+  gap: 3px;
+  height: 32px;
+  padding-inline: 6px;
+  color: var(--muted);
+}
+.date-links {
+  padding: 8px;
+  font: 13px var(--mono);
+}
+.date-links a {
+  display: inline-block;
+  margin: 4px;
+}

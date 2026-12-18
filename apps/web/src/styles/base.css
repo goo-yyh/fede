@@ -98,81 +98,15 @@ button svg {
 .skip:focus {
   top: 10px;
 }
-.mast {
-  border-bottom: 1px solid var(--line);
-}
-.navwrap,
-.utilities,
-.navwrap nav,
-.brand,
-.utilities a,
 footer a,
 .label,
 .label strong {
   display: flex;
   align-items: center;
 }
-.navwrap,
 footer > div {
   width: min(1160px, 100% - var(--pad) * 2);
   margin: auto;
-}
-.navwrap {
-  height: 75px;
-  gap: 60px;
-}
-.brand {
-  font-size: 24px;
-  font-weight: 770;
-  letter-spacing: -1.25px;
-  line-height: 1;
-}
-.brand img {
-  margin-right: 9px;
-}
-.brand span {
-  color: #c54618;
-  font-weight: 585;
-}
-.navwrap nav {
-  gap: 32px;
-  height: 100%;
-  font-size: 14px;
-}
-.navwrap nav a {
-  height: 100%;
-  display: grid;
-  align-content: center;
-  color: var(--muted);
-  position: relative;
-  font-weight: 510;
-}
-.navwrap nav a[aria-current],
-.navwrap nav a:hover {
-  color: var(--ink);
-}
-.navwrap nav a[aria-current]::after {
-  content: '';
-  height: 2px;
-  background: var(--accent);
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  right: 0;
-}
-.utilities {
-  margin-left: auto;
-  font-size: 13px;
-  font-weight: 550;
-  gap: 19px;
-}
-.utilities a {
-  gap: 7px;
-}
-.rss {
-  padding-left: 18px;
-  border-left: 1px solid var(--line);
-  height: 17px;
 }
 main {
   width: min(979px, 100% - var(--pad) * 2);
@@ -234,25 +168,6 @@ footer a {
   gap: 6px;
 }
 @media (max-width: 740px) {
-  .navwrap {
-    gap: 26px;
-    height: 63px;
-  }
-  .brand {
-    font-size: 21px;
-    letter-spacing: -1px;
-  }
-  .brand img {
-    width: 24px;
-    height: 24px;
-    margin-right: 6px;
-  }
-  .navwrap nav {
-    gap: 20px;
-  }
-  .utilities .rss {
-    display: none;
-  }
   .page-title {
     padding: 36px 0 25px;
     flex-direction: column;
@@ -261,21 +176,6 @@ footer a {
   }
   .page-title p {
     font-size: 14px;
-  }
-}
-@media (max-width: 400px) {
-  .navwrap {
-    gap: 19px;
-  }
-  .navwrap nav {
-    gap: 15px;
-    font-size: 13px;
-  }
-  .utilities a {
-    gap: 4px;
-  }
-  .utilities {
-    font-size: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

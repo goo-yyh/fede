@@ -136,7 +136,106 @@ async function checkQuestion(root, lesson, lang) {
   assert.ok(expected.y >= description.y + description.height - 1, 'Outcome follows the description');
 }
 
+async function checkToolbar(root, view) {
+  const page = root.page();
+  const track = await root.getAttribute('data-panel');
+  const mobile = page.viewportSize().width < 840;
+  const split = (await page.locator('[data-panel]:visible').count()) === 2;
+  assert.equal(await root.locator('.panel-bar, .file-tools').count(), 1, 'One toolbar per panel');
+  const bar = root.locator('.panel-bar.file-tools');
+  const required = mobile ? ['[data-show="fe"]', '[data-show="be"]'] : ['.track-name'];
+  const archive = new URL(page.url()).pathname.includes('/archive/');
+  if (archive) required.push('button.date-toggle');
+  if (mobile) {
+    assert.equal(await page.locator('.panel-bar:visible').count(), 1);
+    assert.equal(await page.locator('.restore:visible, .collapse:visible').count(), 0);
+    assert.equal(await bar.locator('.switcher [aria-pressed="true"]').getAttribute('data-show'), track);
+  } else if (split) {
+    required.push('.collapse');
+    assert.equal(await page.locator('.restore:visible').count(), 0);
+  }
+  if (view === 'preview' || view === 'output') {
+    assert.equal(await bar.locator('.toggle-tree').isVisible(), false);
+    required.push('#' + track + '-stop');
+    if (view === 'preview') required.push('#' + track + '-restart');
+  } else {
+    if (!mobile && !archive) required.push('.meta');
+    required.push('.toggle-tree', '.current-path', '.copy', '.run, .show-result');
+    if (view === 'code') required.push('.wrap');
+  }
+  const { row, controls } = await bar.evaluate((toolbar, selectors) => {
+    const row = toolbar.getBoundingClientRect().toJSON();
+    const controls = selectors.flatMap((selector) =>
+      [...toolbar.querySelectorAll(selector)]
+        .filter((node) => node.checkVisibility())
+        .map((node) => ({ selector, ...node.getBoundingClientRect().toJSON() })),
+    );
+    return { row, controls };
+  }, required);
+  assert.ok(Math.abs(row.top) <= 1, 'The reader toolbar should start at the top of the viewport');
+  assert.deepEqual(
+    controls.map(({ selector }) => selector),
+    required,
+    'Visible toolbar controls in ' + view,
+  );
+  let right = row.left;
+  for (const box of controls.sort((a, b) => a.left - b.left)) {
+    assert.ok(
+      Math.abs(box.y + box.height / 2 - (row.y + row.height / 2)) < 4,
+      box.selector + ' must share the toolbar row in ' + view,
+    );
+    assert.ok(
+      box.width > 0 && box.left >= right - 1 && box.right <= row.right + 1,
+      box.selector + ' overlaps another control or exceeds the panel width',
+    );
+    right = box.right;
+  }
+}
+
+async function restoreSplit(root, edge) {
+  const page = root.page();
+  const button = root.locator('.restore');
+  assert.equal(await page.locator('.restore:visible').count(), 1);
+  assert.ok(await button.isEnabled());
+  const hint = button.locator('.restore-hint');
+  const labels = new URL(page.url()).pathname.startsWith('/zh/')
+    ? ['展开前端', '展开后端']
+    : ['Show frontend', 'Show backend'];
+  const label = labels[edge === 'left' ? 0 : 1];
+  assert.equal(await button.getAttribute('aria-label'), label);
+  assert.equal(await button.getAttribute('title'), null);
+  assert.equal(await hint.getAttribute('aria-hidden'), 'true');
+  assert.equal((await hint.textContent()).trim(), label);
+  assert.equal(await button.getAttribute('aria-controls'), edge === 'left' ? 'panel-fe' : 'panel-be');
+  const arrow = await button.locator('svg').boundingBox();
+  assert.ok(arrow && arrow.width <= 24 && arrow.height <= 24, 'Show only a small restore arrow');
+  const box = await button.boundingBox();
+  assert.ok(box.width <= 32, 'Only a narrow arrow should remain at the edge');
+  const offset = edge === 'left' ? box.x : page.viewportSize().width - box.x - box.width;
+  assert.ok(Math.abs(offset) <= 8, 'Restore the hidden panel at the ' + edge + ' screen edge');
+  const area = await root.locator('.workspace').boundingBox();
+  assert.ok(
+    Math.abs(box.y + box.height / 2 - (area.y + area.height / 2)) <= area.height * 0.1,
+    'Center the arrow vertically along the reading area',
+  );
+  await button.blur();
+  await button.hover();
+  await hint.waitFor();
+  const tip = await hint.boundingBox();
+  assert.ok(edge === 'left' ? tip.x >= box.x + box.width : tip.x + tip.width <= box.x);
+  assert.ok(Math.abs(tip.y + tip.height / 2 - (box.y + box.height / 2)) < 3);
+  await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
+  await hint.waitFor({ state: 'hidden' });
+  await button.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await hint.waitFor();
+  await button.click();
+  assert.equal(await page.locator('[data-panel]:visible').count(), 2);
+  assert.equal(await page.locator('.restore:visible').count(), 0);
+}
+
 async function checkWorkspace(root, lesson, lang) {
+  await checkToolbar(root, 'question');
   await checkQuestion(root, lesson, lang);
   assert.equal(await activeFile(root), questionPath);
   assert.equal(await root.locator('.file:visible').count(), 0);
@@ -154,6 +253,7 @@ async function checkWorkspace(root, lesson, lang) {
 }
 
 async function checkCodeViewport(root) {
+  await checkToolbar(root, 'code');
   assert.equal(
     await root.locator('.question').isVisible(),
     false,
@@ -235,16 +335,22 @@ async function checkResult(root, lesson, lang) {
     await button('run').click();
     const frame = button('stage').locator('iframe');
     await frame.waitFor();
+    await checkToolbar(root, 'preview');
     assert.ok((await frame.boundingBox()).height > 100);
     assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts');
     const srcdoc = await frame.getAttribute('srcdoc');
     checkComments(lesson, lang, () => srcdoc);
     await assertPreview(frame.contentFrame(), lesson.checks);
+    const html = lesson.files.find((f) => f.path === 'index.html').content;
+    if (!/<html\b[^>]*\blang\s*=/i.test(html)) {
+      assert.equal(await frame.contentFrame().locator('html').getAttribute('lang'), lang);
+    }
     await button('restart').click();
     await frame.contentFrame().locator('body').waitFor({ state: 'attached' });
   } else {
     assert.equal(await button('run').isVisible(), false);
     await root.locator('.show-result').click();
+    await checkToolbar(root, 'output');
     assert.ok(await button('output').isVisible());
     if (lesson.track === 'be') assert.equal(await button('output').textContent(), lesson.output);
   }
@@ -342,13 +448,46 @@ try {
     const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
     assert(graph['@graph'].some((x) => x.url === full));
   }
-  async function revealNav() {
-    await page.mouse.move(105, 3);
-    await page.waitForFunction(
-      () =>
-        document.querySelector('#mast-toggle').ariaExpanded === 'true' &&
-        document.querySelector('.mast').getBoundingClientRect().top >= -1,
+  const menu = page.locator('#mast-toggle');
+  const nav = page.locator('#site-nav');
+  const picker = page.locator('#date-picker');
+  const waitNav = (open) => page.locator(`#mast-toggle[aria-expanded="${open}"]`).waitFor();
+  async function checkCorner() {
+    await waitNav(false);
+    const { width, height } = page.viewportSize();
+    const box = await menu.boundingBox();
+    assert.ok(
+      box.x >= width - 88 &&
+        box.y >= height - 88 &&
+        box.x + box.width <= width + 1 &&
+        box.y + box.height <= height + 1,
+      'Keep the navigation button in the lower right corner',
     );
+  }
+  async function revealNav() {
+    await menu.hover();
+    await waitNav(true);
+    await nav.waitFor();
+  }
+  async function checkCalendar(lang, track) {
+    await picker.waitFor();
+    await page.waitForFunction(() => {
+      const r = document.querySelector('#date-picker').getBoundingClientRect();
+      return r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+    });
+    const current = dates[0];
+    const published = dates.filter((date) => date.startsWith(current.slice(0, 7))).reverse();
+    const url = (date) => `${origin}/${lang}/archive/${date}/` + (track ? '?track=' + track : '');
+    const days = picker.locator('.days a[data-date]:visible');
+    const selected = picker.locator('.days a[aria-current=date]:visible');
+    assert.equal(await selected.getAttribute('data-date'), current);
+    assert.deepEqual(
+      await days.evaluateAll((links) => links.map((link) => [link.dataset.date, link.href])),
+      published.map((date) => [date, url(date)]),
+      'Only published dates are linked, carrying the active track but no file or line selection',
+    );
+    assert.equal(await picker.locator('.newer').evaluate((a) => a.href), '');
+    assert.equal(await picker.locator('.older').evaluate((a) => a.href), dates[1] ? url(dates[1]) : '');
   }
   const primary = lessons.filter((lesson) => lesson.date === dates[0]);
   const front = primary.find((lesson) => lesson.track === 'fe');
@@ -367,7 +506,7 @@ try {
     await noOverflow(page);
     assert.equal(await page.locator('[data-panel]:visible').count(), 2);
     assert.ok((await fe.boundingBox()).x < (await be.boundingBox()).x);
-    assert.ok((await page.locator('.mast').boundingBox()).y < -30);
+    await checkCorner();
     assert.ok(
       await page.evaluate(() => {
         const ids = Array.from(document.querySelectorAll('[id]'), (e) => e.id);
@@ -410,30 +549,61 @@ try {
     assert.ok((await fe.boundingBox()).width >= desktop.width - 1);
     assert.equal(await activeFile(fe), chosenFront);
     await checkResult(fe, front, lang);
-    await fe.locator('.restore').click();
+    await restoreSplit(fe, 'right');
     await fe.locator('.collapse').click();
     assert.equal(await fe.isVisible(), false);
     assert.ok((await be.boundingBox()).width >= desktop.width - 1);
     const chosenBack = await switchFile(be);
     await checkResult(be, back, lang);
-    await be.locator('.restore').click();
+    await restoreSplit(be, 'left');
     assert.equal(await activeFile(fe), chosenFront);
     assert.equal(await activeFile(be), chosenBack);
+    // A full-width pane may have a shorter scroll range after its lines reflow.
+    const positions = () =>
+      page.locator('.file:visible pre').evaluateAll((views) => views.map((view) => view.scrollTop));
+    await page.locator('.file:visible pre').evaluateAll((views) => {
+      for (const view of views) view.scrollTop = view.scrollHeight;
+    });
+    const before = await positions();
+    await fe.locator('.collapse').click();
+    await restoreSplit(be, 'left');
+    assert.deepEqual(await positions(), before);
+    await be.locator('.collapse').click();
+    await restoreSplit(fe, 'right');
+    assert.deepEqual(await positions(), before);
     await revealNav();
     await page.mouse.move(150, 220);
-    await page.waitForFunction(
-      () => document.querySelector('.mast').getBoundingClientRect().bottom <= 1,
-    );
+    await waitNav(false);
+    await menu.focus();
+    if ((await menu.getAttribute('aria-expanded')) !== 'true') await page.keyboard.press('Enter');
+    await waitNav(true);
+    await page.keyboard.press('Tab');
+    assert.ok(await nav.evaluate((node) => node.contains(document.activeElement)));
+    await page.keyboard.press('Escape');
+    await waitNav(false);
+    assert.ok(await menu.evaluate((node) => node === document.activeElement));
     await revealNav();
     const historyLink = page.locator('#site-nav nav a[href*="archive"]');
     assert.equal((await historyLink.textContent()).trim(), lang === 'zh' ? '历史' : 'History');
     await historyLink.click();
-    await page.locator('#date-picker').waitFor();
+    await page.waitForURL(history);
     await ready(page);
-    assert.equal(page.url(), history);
-    assert.equal(await page.inputValue('#date-picker select[name=date]'), front.date);
+    await checkCorner();
+    assert.equal(await page.locator('select[name=tag], select[name=date]').count(), 0);
+    for (const column of [fe, be])
+      assert.equal(await column.locator('.date-toggle time').getAttribute('datetime'), front.date);
+    await checkCalendar(lang);
+    await page.keyboard.press('Escape');
+    await picker.waitFor({ state: 'hidden' });
     await checkWorkspace(fe, front, lang);
     await checkWorkspace(be, back, lang);
+    await be.locator('.show-result').click();
+    await be.locator('.date-toggle').click();
+    await picker.waitFor();
+    await page.keyboard.press('Escape');
+    await picker.waitFor({ state: 'hidden' });
+    assert.ok(await be.locator('#be-output').isVisible(), 'Escape should dismiss only the calendar');
+    await be.locator('.back').click();
     // Both directions must return to the prompt without leaving a pinned copy above the tree.
     for (const [column, lesson] of [
       [fe, front],
@@ -443,18 +613,27 @@ try {
       await switchFile(column, questionPath);
       await checkWorkspace(column, lesson, lang);
     }
-    const tags = page.locator('#date-picker select[name=tag]');
-    await tags.selectOption(back.tags[0]);
+    await fe.locator('.date-toggle').click();
+    await checkCalendar(lang);
+    await be.locator('.question h2').click();
+    await picker.waitFor({ state: 'hidden' });
     await fe.locator('.collapse').click();
+    await be.locator('.date-toggle').click();
+    await checkCalendar(lang, 'be');
     await page.reload();
     await be.locator('.restore').waitFor();
     assert.equal(await fe.isVisible(), false);
-    assert.equal(await tags.inputValue(), back.tags[0]);
-    await tags.selectOption('');
-    await be.locator('.restore').click();
+    assert.equal(await picker.isVisible(), false);
+    await restoreSplit(be, 'left');
     await page.setViewportSize(mobile);
-    await page.locator('[data-panel]:visible [data-show=be]').click();
+    // Wait for the matchMedia listener to finish switching to a single pane.
+    await page.locator('[data-panel].solo:visible [data-show=be]').click();
     await noOverflow(page);
+    await checkCorner();
+    await be.locator('.date-toggle').click();
+    await checkCalendar(lang, 'be');
+    await page.keyboard.press('Escape');
+    await picker.waitFor({ state: 'hidden' });
     await checkWorkspace(be, back, lang);
     await checkCopy(be, back, lang);
     await switchFile(be);
@@ -539,6 +718,20 @@ try {
     await fe.locator('[data-show=be]').click();
     assert.equal(await activeFile(be), selectedBack);
     await page.setViewportSize(desktop);
+  }
+  if (!live) {
+    const touch = await browser.newPage({ viewport: mobile, hasTouch: true });
+    touch.setDefaultTimeout(7000);
+    await touch.goto(origin + '/zh/');
+    await ready(touch);
+    await touch.tap('#mast-toggle');
+    await touch.tap('#site-nav nav a[href*="archive"]');
+    await touch.locator('#date-picker').waitFor();
+    await touch.touchscreen.tap(50, mobile.height - 50);
+    await touch.locator('#date-picker').waitFor({ state: 'hidden' });
+    await touch.tap('.date-toggle:visible');
+    await touch.locator('#date-picker').waitFor();
+    await touch.close();
   }
   const plain = await browser.newPage({ javaScriptEnabled: false, viewport: mobile });
   for (const lang of langs) {

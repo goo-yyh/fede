@@ -52,6 +52,10 @@ function setup(t) {
 }
 
 test('a blank line sets the outcome boundary independently of sentence counts', () => {
+  assert.deepEqual(
+    questionParts('回看聊天记录。\n重连后收到两条回复。\n\n原消息不动。\n显示新消息数。', 'zh'),
+    ['回看聊天记录。\n重连后收到两条回复。', '原消息不动。', '显示新消息数。'],
+  );
   assert.deepEqual(questionParts('画线。\n\n有交点。出现拱桥。\n端点无桥。\n撤销后复原。', 'zh'), [
     '画线。',
     '有交点。出现拱桥。',
@@ -97,7 +101,15 @@ test('offline editor checks track references, editorial rules, search, repair an
   const bin = join(root, 'bin');
   mkdirSync(bin);
   const file = '.agents/skills/fede-daily/references/examples/stream-break/lesson.md';
-  const lesson = readFileSync(file, 'utf8');
+  const legacy = readFileSync(file, 'utf8');
+  const zh = '预览读完开头就退出，下一位读者读不到剩余内容。\n依次传入 A 和 B，分别试用两种退出方式。';
+  const en =
+    'A second reader loses the rest of the stream after a preview.\nQueue A and B and try both modes.';
+  const addExample = (lesson, lang, description) => {
+    const [, ...outcomes] = questionParts(JSON.parse(legacy.split(/^---$/m)[1])[lang].summary, lang);
+    return withDescription(lesson, lang, description + '\n\n' + outcomes.join('\n'));
+  };
+  const lesson = addExample(addExample(legacy, 'zh', zh), 'en', en);
   const rules = readFileSync('.agents/skills/fede-daily/SKILL.md', 'utf8');
   const agents = readFileSync('AGENTS.md', 'utf8').replaceAll('\r\n', '\n');
   const heading = '## 每日选题与出题标准';
@@ -112,6 +124,14 @@ test('offline editor checks track references, editorial rules, search, repair an
     fe: readFileSync('.agents/skills/fede-daily/references/examples/whiteboard-jumps/lesson.md', 'utf8'),
     be: readFileSync('.agents/skills/fede-daily/references/examples/ci-retry/lesson.md', 'utf8'),
   };
+  for (const example of Object.values(references)) {
+    const meta = JSON.parse(example.split(/^---$/m)[1]);
+    for (const lang of ['zh', 'en']) {
+      const [description, ...outcomes] = questionParts(meta[lang].summary, lang);
+      assert.equal(description.split('\n').length, 2);
+      assert.equal(outcomes.length, 3);
+    }
+  }
   const { queries } = await run('--plan');
   const prose = lesson.replace(/^### .+$/m, '$&\nHere is the detailed explanation.');
   const packedCss = lesson.replace('body {\n  font:', 'body { font:');
@@ -159,6 +179,19 @@ console.log(JSON.stringify({type:'item.completed',item:{type:${JSON.stringify(se
       await assert.rejects(run('--track', track), /No completed live web search/);
       clean();
     }
+    for (const [lang, text] of [
+      ['zh', zh],
+      ['en', en],
+    ]) {
+      const missing = addExample(lesson, lang, text.replace('\n', ' '));
+      install(true, missing, missing);
+      await assert.rejects(run('--track', 'fe'), new RegExp(lang + '\\.summary: separate the scenario'));
+      clean();
+    }
+    const repeated = addExample(lesson, 'zh', '原消息不动。\n原消息不动。');
+    install(true, repeated, repeated);
+    await assert.rejects(run('--track', 'fe'), /zh\.summary: expected distinct/);
+    clean();
     const undated = lesson.replace('2026-10-02', 'living');
     const future = lesson.replace('2026-10-02', '2026-12-18');
     install(true, undated, future);

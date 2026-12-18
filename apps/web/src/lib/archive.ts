@@ -1,72 +1,127 @@
-// Date options are rendered statically so the arrow links still work without scripts.
-function setup(picker: HTMLElement) {
-  const date = picker.querySelector<HTMLSelectElement>('select[name=date]')!;
-  const tag = picker.querySelector<HTMLSelectElement>('select[name=tag]')!;
-  const all = tag.options[0];
-  const days = Array.from(date.options, (option) => ({
-    option,
-    path: option.dataset.url!,
-    fe: JSON.parse(option.dataset.fe!) as string[],
-    be: JSON.parse(option.dataset.be!) as string[],
-  }));
-  const current = days.find((day) => day.option.defaultSelected)!;
-  const older = picker.querySelector<HTMLAnchorElement>('.older')!;
-  const newer = picker.querySelector<HTMLAnchorElement>('.newer')!;
-
-  function href(day: (typeof days)[number]) {
-    const track = new URLSearchParams(location.search).get('track');
-    const params = new URLSearchParams();
-    if (track === 'fe' || track === 'be') params.set('track', track);
-    if (tag.value) params.set('tag', tag.value);
-    return day.path + (params.size ? '?' + params : '');
-  }
-
-  function update(selected: string, mode: 'restore' | 'track' | 'tag') {
-    const search = new URL(location.href);
-    const track = search.searchParams.get('track');
-    const topics = (day: (typeof days)[number]) =>
-      track === 'fe' || track === 'be' ? day[track] : [...day.fe, ...day.be];
-    const values = [...new Set(days.flatMap(topics))].sort();
-    tag.replaceChildren(all, ...values.map((name) => new Option(name, name)));
-    // Focusing a panel must not take the reader to a different edition.
-    const valid = mode === 'track' ? topics(current) : values;
-    tag.value = valid.includes(selected) ? selected : '';
-    tag.closest('label')!.hidden = !values.length;
-    const matches = days.filter((day) => !tag.value || topics(day).includes(tag.value));
-    const index = matches.indexOf(current);
-    if (index < 0) {
-      const next = href(matches[0]);
-      if (mode === 'restore') location.replace(next);
-      else location.assign(next);
-      return;
-    }
-    date.replaceChildren(...matches.map((day) => day.option));
-    date.disabled = matches.length < 2;
-    date.value = current.option.value;
-    function link(anchor: HTMLAnchorElement, day?: (typeof days)[number]) {
-      if (day) anchor.href = href(day);
-      else anchor.removeAttribute('href');
-      anchor.setAttribute('aria-disabled', String(!day));
-    }
-    link(older, matches[index + 1]);
-    link(newer, matches[index - 1]);
-    if (tag.value) search.searchParams.set('tag', tag.value);
-    else search.searchParams.delete('tag');
-    if (search.href !== location.href) history.replaceState(history.state, '', search);
-  }
-
-  date.onchange = () => {
-    const day = days.find((d) => d.option.value === date.value);
-    if (day && day !== current) location.assign(href(day));
-  };
-  tag.onchange = () => update(tag.value, 'tag');
-  document.addEventListener('fede:track', () => update(tag.value, 'track'));
-  const restore = () => update(new URLSearchParams(location.search).get('tag') ?? '', 'restore');
-  window.addEventListener('pageshow', (event) => {
-    if (event.persisted) restore();
-  });
-  restore();
+interface Edition {
+  date: string;
+  fe: string;
+  be: string;
 }
-const picker = document.querySelector<HTMLElement>('#date-picker');
+
+function setup(picker: HTMLElement) {
+  const editions: Edition[] = JSON.parse(picker.dataset.editions!);
+  const current = picker.dataset.current!;
+  const months = [...new Set(editions.map(({ date }) => date.slice(0, 7)))];
+  const monthLabel = new Intl.DateTimeFormat(document.documentElement.lang, {
+    year: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  });
+  const days = picker.querySelector<HTMLElement>('.days')!;
+  const heading = picker.querySelector<HTMLElement>('.month-bar strong')!;
+  const previous = picker.querySelector<HTMLButtonElement>('.prev-month')!;
+  const next = picker.querySelector<HTMLButtonElement>('.next-month')!;
+  const [fe, be] = picker.querySelectorAll<HTMLElement>('.edition-preview span');
+  const toggles = document.querySelectorAll<HTMLButtonElement>('.date-toggle');
+  let anchor: HTMLButtonElement;
+  let monthIndex: number;
+
+  function preview(day: Edition) {
+    fe.textContent = day.fe;
+    be.textContent = day.be;
+    fe.title = day.fe;
+    be.title = day.be;
+  }
+
+  // Month order follows the published editions, newest first. Skip months without content.
+  function showMonth(index: number) {
+    monthIndex = index;
+    const month = months[index];
+    const published = editions.filter(({ date }) => date.startsWith(month));
+    const byDate = new Map(published.map((day) => [day.date, day]));
+    const selected = byDate.get(current) ?? published[0];
+    const first = new Date(month + '-01T00:00:00Z');
+    const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0));
+    heading.textContent = monthLabel.format(first);
+    previous.disabled = index === months.length - 1;
+    next.disabled = index === 0;
+    previous.hidden = next.hidden = months.length === 1;
+    days.replaceChildren();
+    const suffix = trackQuery();
+    for (let day = 1; day <= last.getUTCDate(); day++) {
+      const date = month + '-' + String(day).padStart(2, '0');
+      const edition = byDate.get(date);
+      const cell = document.createElement(edition ? 'a' : 'span');
+      if (day === 1) cell.style.gridColumnStart = String(((first.getUTCDay() + 6) % 7) + 1);
+      cell.textContent = String(day);
+      if (edition && cell instanceof HTMLAnchorElement) {
+        cell.dataset.date = date;
+        cell.href = '../' + date + '/' + suffix;
+        cell.setAttribute('aria-label', date + ' · ' + edition.fe + ' · ' + edition.be);
+        if (date === current) {
+          cell.setAttribute('aria-current', 'date');
+          cell.onclick = (event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            picker.hidePopover();
+          };
+        }
+        cell.onpointerenter = cell.onfocus = () => preview(edition);
+        cell.onpointerleave = cell.onblur = () => preview(selected);
+      }
+      days.append(cell);
+    }
+    preview(selected);
+  }
+
+  function trackQuery() {
+    const track = new URLSearchParams(location.search).get('track');
+    return track === 'fe' || track === 'be' ? '?track=' + track : '';
+  }
+
+  function position() {
+    const box = anchor.closest('.panel-bar')!.getBoundingClientRect();
+    picker.style.setProperty('--left', box.left + 10 + 'px');
+    picker.style.top = Math.max(8, box.bottom + 4) + 'px';
+  }
+
+  previous.onclick = () => showMonth(monthIndex + 1);
+  next.onclick = () => showMonth(monthIndex - 1);
+  for (const button of toggles) {
+    button.addEventListener('click', () => {
+      anchor = button;
+    });
+  }
+  picker.addEventListener('beforetoggle', (event) => {
+    if ((event as ToggleEvent).newState !== 'open') return;
+    for (const link of picker.querySelectorAll<HTMLAnchorElement>('.edition-links a[href]')) {
+      link.search = trackQuery();
+    }
+    showMonth(months.indexOf(current.slice(0, 7)));
+    position();
+  });
+  window.addEventListener('resize', () => {
+    if (!picker.matches(':popover-open')) return;
+    if (!anchor.offsetWidth) picker.hidePopover();
+    else position();
+  });
+  window.addEventListener('pagehide', () => picker.hidePopover());
+
+  // The History link opens the calendar once. A reload or shared URL opens just the reader.
+  function openCalendar() {
+    const button = [...toggles].find((el) => el.offsetWidth);
+    button?.focus({ preventScroll: true });
+    if (!picker.matches(':popover-open')) button?.click();
+  }
+  document.getElementById('history-link')!.addEventListener('click', (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    openCalendar();
+  });
+  if (location.hash === '#date-picker') {
+    history.replaceState(history.state, '', location.pathname + location.search);
+    if (document.readyState === 'complete') openCalendar();
+    else window.addEventListener('DOMContentLoaded', openCalendar, { once: true });
+  }
+}
+
+const picker = document.getElementById('date-picker');
 if (picker) setup(picker);
+
 export {};

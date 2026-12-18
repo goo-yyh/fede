@@ -35,7 +35,6 @@ const dirs = [...new Set(treeFiles.map((f) => f.dir))];
 const questionPath = 'question.md';
 const questionName = zh ? '题目.md' : 'Question.md';
 const groupLabel = zh ? '项目文件' : 'Files';
-const wrap = zh ? '自动换行' : 'Wrap lines';
 ---
 
 <article
@@ -44,36 +43,9 @@ const wrap = zh ? '自动换行' : 'Wrap lines';
   data-panel={e.track}
   aria-label={trackName(e, l)}
 >
-  <PanelBar lang={l} entry={e} archive={archive} />
+  <PanelBar lang={l} entry={e} archive={archive} questionName={questionName} />
   <div class="workspace" id={prefix + 'files'}>
     <div class="editor wrapped">
-      <div class="file-tools">
-        <button
-          class="toggle-tree js-only"
-          aria-controls={prefix + 'tree'}
-          aria-expanded="true"
-          title={groupLabel}
-        >
-          <Icon name="folder" size={16} />
-          <span>{groupLabel}</span>
-          <Icon name="down" size={13} />
-        </button>
-        <strong class="current-path" id={prefix + 'path'}>
-          {questionName}
-        </strong>
-        <button class="wrap js-only" aria-pressed="true" aria-label={wrap} title={wrap}>
-          <Icon name="wrap" size={17} />
-        </button>
-        <button
-          class="copy js-only"
-          id={prefix + 'copy'}
-          aria-label={zh ? '复制文件' : 'Copy file'}
-          title={zh ? '复制文件' : 'Copy file'}
-        >
-          <Icon name="copy" size={16} />
-          <span>{zh ? '复制' : 'Copy'}</span>
-        </button>
-      </div>
       <nav class="tree" id={prefix + 'tree'} aria-label={groupLabel}>
         <a
           href={'#' + prefix + 'file-question'}
@@ -127,7 +99,11 @@ const wrap = zh ? '自动换行' : 'Wrap lines';
           <dl>
             <div>
               <dt>{zh ? '描述' : 'Description'}</dt>
-              <dd>{description}</dd>
+              <dd>
+                {description.split('\n').map((paragraph, i) => (
+                  <p>{i === 0 ? paragraph : '\n' + paragraph}</p>
+                ))}
+              </dd>
             </div>
             <div>
               <dt>{zh ? '预期效果' : 'Expected outcome'}</dt>
@@ -158,16 +134,6 @@ const wrap = zh ? '自动换行' : 'Wrap lines';
       </div>
     </div>
     <div class="demo" id={prefix + 'demo'} hidden>
-      <div class="file-tools">
-        <strong>
-          {e.mode === 'browser' ? (zh ? '运行预览' : 'Preview') : zh ? '实测输出' : 'Verified output'}
-        </strong>
-        {e.mode === 'browser' && <button id={prefix + 'restart'}>{zh ? '重置' : 'Reset'}</button>}
-        <button id={prefix + 'stop'}>
-          <Icon name="back" size={15} />
-          {zh ? '返回' : 'Back'}
-        </button>
-      </div>
       {e.mode === 'browser' && <div class="stage" id={prefix + 'stage'} hidden></div>}
       <div class="output" id={prefix + 'results'}>
         <pre id={prefix + 'output'}>{e.output || copy.result}</pre>

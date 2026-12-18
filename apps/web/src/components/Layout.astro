@@ -83,24 +83,33 @@ const markup = {
     <a href="#main" class="skip">
       {zh ? '跳至正文' : 'Skip to content'}
     </a>
-    <header class="mast">
+    <div class="mast">
       <button
         type="button"
         id="mast-toggle"
         aria-label={zh ? '网站导航' : 'Site navigation'}
         aria-controls="site-nav"
         aria-expanded="false"
-      ></button>
+      >
+        <Icon name="menu" size={19} />
+        <Icon name="close" size={18} />
+      </button>
       <div class="navwrap" id="site-nav">
         <a href={`/${l}/`} class="brand" aria-label="fede.day">
-          <img src="/mark.svg" alt="" width="29" height="29" />
+          <img src="/mark.svg" alt="" width="21" height="21" />
           fede<span>.day</span>
         </a>
         <nav aria-label={zh ? '主导航' : 'Navigation'}>
           <a href={`/${l}/`} aria-current={!archive && !noindex ? 'page' : undefined}>
+            <Icon name="read" size={17} />
             {zh ? '今日' : 'Today'}
           </a>
-          <a href={archiveUrl(l, 1)} aria-current={archive ? 'page' : undefined}>
+          <a
+            id="history-link"
+            href={archive ? '#date-picker' : archiveUrl(l, 1) + '#date-picker'}
+            aria-current={archive ? 'page' : undefined}
+          >
+            <Icon name="clock" size={17} />
             {zh ? '历史' : 'History'}
           </a>
         </nav>
@@ -108,15 +117,16 @@ const markup = {
           {!noindex && (
             <a id="locale" href={switchPath} lang={zh ? 'en' : 'zh-Hans'}>
               <Icon name="globe" size={17} />
-              {zh ? 'EN' : '中文'}
+              {zh ? 'English' : '中文'}
             </a>
           )}
           <a class="rss" href={`/${l}/feed.xml`} aria-label="RSS" title="RSS">
-            <Icon name="rss" size={17} />
+            <Icon name="rss" size={16} />
+            RSS
           </a>
         </div>
       </div>
-    </header>
+    </div>
     <main id="main">
       <slot />
     </main>
@@ -132,64 +142,8 @@ const markup = {
       </footer>
     )}
     <script>
-      const mast = document.querySelector<HTMLElement>('header.mast')!;
-      const grip = document.querySelector<HTMLButtonElement>('#mast-toggle')!;
-      const navigation = document.getElementById('site-nav')!;
-      let hoverTimer: number;
-      function reveal(open: boolean) {
-        clearTimeout(hoverTimer);
-        navigation.inert = !open;
-        grip.setAttribute('aria-expanded', String(open));
-      }
-      reveal(false);
-      // Require actual mouse motion so a stationary pointer at page load won't reveal the bar.
-      mast.addEventListener('pointermove', (event) => {
-        if (event.pointerType !== 'mouse' || !navigation.inert || event.buttons) return;
-        // Give a click on the grip time to land before it slides away.
-        clearTimeout(hoverTimer);
-        if (event.target === grip) hoverTimer = window.setTimeout(() => reveal(true), 90);
-        else if (event.clientY <= 10) reveal(true);
-      });
-      mast.addEventListener('pointerenter', () => clearTimeout(hoverTimer));
-      mast.addEventListener('pointerleave', (event) => {
-        clearTimeout(hoverTimer);
-        if (event.pointerType === 'mouse' && !mast.querySelector(':focus-visible'))
-          hoverTimer = window.setTimeout(() => reveal(false), 160);
-      });
-      grip.addEventListener('pointerdown', () => clearTimeout(hoverTimer));
-      grip.addEventListener('click', () => reveal(navigation.inert));
-      grip.addEventListener('focus', () => {
-        if (grip.matches(':focus-visible')) reveal(true);
-      });
-      mast.addEventListener('focusout', (event) => {
-        if (!mast.contains(event.relatedTarget as Node | null)) reveal(false);
-      });
-      document.addEventListener(
-        'pointerdown',
-        (event) => {
-          if (!navigation.inert && !mast.contains(event.target as Node)) reveal(false);
-        },
-        true,
-      );
-      document.addEventListener(
-        'keydown',
-        (event) => {
-          if (event.key !== 'Escape' || navigation.inert) return;
-          event.stopPropagation();
-          if (mast.contains(document.activeElement)) grip.focus({ preventScroll: true });
-          reveal(false);
-        },
-        true,
-      );
+      import '../lib/navigation';
 
-      const alt = document.querySelector<HTMLAnchorElement>('#locale');
-      alt?.addEventListener('click', () => {
-        try {
-          localStorage.setItem('fede.language', alt.pathname.slice(1, 3));
-        } catch {}
-        alt.search = location.search;
-        alt.hash = location.hash;
-      });
       if (location.hostname === 'fede.day') {
         import('@vercel/analytics')
           .then(({ inject }) =>

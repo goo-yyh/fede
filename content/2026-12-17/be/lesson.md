@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "be",
-  "revision": 4,
+  "revision": 6,
   "types": [
     "工程实现",
     "工程难题"
@@ -38,17 +38,17 @@
   ],
   "zh": {
     "title": "防止同名备份互相覆盖",
-    "summary": "两个任务同时备份订单，可能互相覆盖。用 Rust 保存本地备份，只有写入的字节数符合预期，目录里才能出现 orders.bak。\n\n首个任务写入期间，同名请求返回 AlreadyExists。\n应收 4 字节却只收到 2 字节时，目录恢复为空。\n重试写入 ABCD 后，后续同名请求无法改写它。",
+    "summary": "订单系统的定时备份和手动备份都用同一个文件名 orders.bak，恢复程序一看到这个文件就会开始读取。请用 Rust 实现本地备份，既要防止同名任务互相覆盖，也不能让恢复程序读到只写了一半的数据。\n例如，备份目录起初为空，用 ABCD 模拟一份 4 字节的订单快照。定时任务刚占用备份名，值班同事就点了「立即备份」。随后，定时任务只读到 AB，输入就提前结束了。\n\n手动任务因备份名正在使用而收到 AlreadyExists。此时目录里只有临时文件 orders.part，还没有 orders.bak。\n定时任务只写入了 2 字节，少于预期的 4 字节。它返回 InvalidData 并删除 orders.part，目录重新变空。\n重试时写入完整的 ABCD，目录里只剩 orders.bak。再点「立即备份」也会收到 AlreadyExists，因为已有完整备份。文件内容仍是 ABCD。",
     "focus": "独占备份名，在写入完成后发布，防止其他程序在占名后新建的文件被覆盖。",
     "result": "同名请求返回 AlreadyExists。仅收到 2 个字节时未生成备份，重试后 4 字节的 ABCD 保持不变。",
-    "reason": "需原生 Rust 和支持硬链接的本地文件系统。本题在受控目录内验证正常返回和写入错误，未模拟断电、进程强杀或对象存储。"
+    "reason": "需要原生 Rust 和支持硬链接的本地文件系统。在受控目录中验证了同名冲突、输入提前结束、重试成功和目标文件被其他任务抢先创建的情况。未模拟磁盘写入故障、断电、进程强杀或对象存储。"
   },
   "en": {
     "title": "Prevent backup name collisions",
-    "summary": "Two jobs can overwrite the same backup. Use Rust to publish orders.bak only at its expected size.\n\nA rival gets AlreadyExists during the first write.\nReceiving only 2 of 4 bytes leaves the directory empty.\nAfter a retry saves ABCD, later requests cannot overwrite it.",
+    "summary": "Scheduled and manual order backups both use the name orders.bak, and the restore tool starts reading as soon as that file appears. Write a local backup tool in Rust that prevents jobs from overwriting each other or exposing partial data to the restore tool.\nFor example, start with an empty backup directory and use the 4 bytes ABCD as a sample order snapshot. Just after the scheduled job claims the backup name, an operator clicks “Back up now.” The scheduled job then reads AB and reaches the end of the input early.\n\nThe scheduled job has claimed the name, so the manual job gets AlreadyExists. The directory contains only the temporary file orders.part. There is no orders.bak yet.\nThe scheduled job wrote only 2 of the expected 4 bytes. It returns InvalidData and removes orders.part, leaving the directory empty again.\nThe retry writes all of ABCD, leaving only orders.bak. Clicking “Back up now” again returns AlreadyExists, this time because the completed backup exists. Its contents remain ABCD.",
     "focus": "Claim a backup name exclusively and publish the completed file without overwriting a target created after the claim.",
     "result": "The rival gets AlreadyExists. A 2-byte input leaves no backup. The 4 bytes ABCD survive later attempts after the retry.",
-    "reason": "Requires native Rust and a local filesystem with hard links. Tests cover normal returns and write errors in a controlled directory. Power loss, forced termination and object storage are outside the example."
+    "reason": "Requires native Rust and a local filesystem with hard links. Tests cover competing claims, early end of input, a successful retry and another task creating the target first. Disk write failures, power loss, forced termination and object storage are outside this example."
   },
   "mode": "documented",
   "entry": "src/main.rs",
