@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { shanghaiDate } from '../../../../packages/edition-date.mjs';
 export const langs = ['zh', 'en'] as const;
 export type Lang = (typeof langs)[number];
 export interface SourceFile {
@@ -30,9 +31,8 @@ const historyPath = (l: Lang, date: string) => `/${l}/archive/${date}/`;
 export const panelUrl = (entry: Entry, l: Lang) => `${historyPath(l, entry.date)}?track=${entry.track}`;
 export const trackName = (e: Entry, l: Lang) =>
   e.track === 'fe' ? (l === 'zh' ? '前端' : 'Frontend') : l === 'zh' ? '后端' : 'Backend';
-export const latestAllowed = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(
-  new Date(),
-);
+// An Astro build uses one frozen publication day, including across Shanghai midnight.
+export const latestAllowed = (process.env.FEDE_INPUT && process.env.FEDE_EDITION_DAY) || shanghaiDate();
 function load() {
   const src = process.env.FEDE_INPUT
     ? readFileSync(process.env.FEDE_INPUT, 'utf8')

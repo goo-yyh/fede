@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { shanghaiDate } from '../packages/edition-date.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const origin = 'https://fede.day';
@@ -27,14 +28,14 @@ export function readSitemap(xml) {
   return entries;
 }
 
-export function changedDates(paths) {
+export function changedDates(paths, today = shanghaiDate()) {
   return Array.from(
     new Set(
       paths.flatMap((path) => {
         const match = path.match(
           /^content\/(\d{4}-\d{2}-\d{2})\/(?:fe|be)\/(?:lesson\.md|deps\/[^/]+)$/,
         );
-        return match ? [match[1]] : [];
+        return match && match[1] <= today ? [match[1]] : [];
       }),
     ),
   );
@@ -61,10 +62,9 @@ export function selectPages(pages, dates) {
 }
 
 function localPages() {
-  const file = process.env.FEDE_OUT_DIR
-    ? process.env.FEDE_OUT_DIR + '/sitemap.xml'
-    : new URL('../dist/sitemap.xml', import.meta.url);
-  if (existsSync(file)) return readSitemap(readFileSync(file, 'utf8'));
+  if (process.env.FEDE_OUT_DIR)
+    return readSitemap(readFileSync(process.env.FEDE_OUT_DIR + '/sitemap.xml', 'utf8'));
+  // A previous dist/ may be yesterday's snapshot even without a new commit.
   // Node 22.12 still needs this flag to import Astro's TypeScript data module.
   return readSitemap(
     execFileSync(

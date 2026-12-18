@@ -13,11 +13,13 @@ import { readSitemap } from './indexnow.mjs';
 import { buildPreview } from '../packages/preview.mjs';
 import { localizedSource } from '../packages/localized-source.mjs';
 import { questionParts } from '../packages/question.mjs';
+import { routeEdition } from '../packages/edition-routing.mjs';
+import { shanghaiDate, shiftDate } from '../packages/edition-date.mjs';
 
 const live = process.argv.includes('--live');
 const scratch = mkdtempSync(join(tmpdir(), 'fede-ui-'));
 const dist = join(scratch, 'site');
-let web, browser;
+let web, browser, clock, manifest;
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
@@ -30,7 +32,12 @@ const types = {
   '.xml': 'application/xml',
 };
 function serve(req, res) {
-  const path = new URL(req.url, 'http://localhost').pathname;
+  const request = new Request(new URL(req.url, 'http://localhost'));
+  const route = routeEdition(request, manifest, clock);
+  if (route.headers.has('cache-control'))
+    res.setHeader('Cache-Control', route.headers.get('cache-control'));
+  if (route.status === 404) return res.writeHead(404).end('Not found');
+  const path = new URL(route.headers.get('x-middleware-rewrite') || request.url).pathname;
   const file = resolve(dist, '.' + path, path.endsWith('/') ? 'index.html' : '');
   try {
     if (!file.startsWith(dist + sep)) throw new Error();
@@ -40,14 +47,22 @@ function serve(req, res) {
     res.writeHead(404).end('Not found');
   }
 }
-function parse(version) {
+function parse(version, today) {
   const input = execFileSync(
     'cargo',
     ['run', '-q', '--locked', '-p', 'febe', '--', 'export', '--strict', 'content'],
     { maxBuffer: 128 * 1024 * 1024 },
   );
-  assert.equal(createHash('sha256').update(input).digest('hex'), version.content, 'Content mismatch');
-  return JSON.parse(input);
+  const entries = JSON.parse(input);
+  const lessons = entries.filter((lesson) => lesson.date <= today);
+  const published = lessons.length === entries.length ? input : JSON.stringify(lessons) + '\n';
+  assert.equal(
+    createHash('sha256').update(published).digest('hex'),
+    version.content,
+    'Content mismatch',
+  );
+  assert.equal(version.scheduled, entries.length > lessons.length, 'Scheduled snapshot mismatch');
+  return lessons;
 }
 const noOverflow = async (page) =>
   assert.ok(
@@ -374,17 +389,7 @@ async function checkHighlight(root, path, lines) {
     'First highlighted line must be within the code viewport',
   );
 }
-try {
-  let origin = 'https://fede.day';
-  if (!live) {
-    execFileSync(process.execPath, ['scripts/build.mjs', '--production'], {
-      env: { ...process.env, FEDE_OUT_DIR: dist },
-    });
-    web = createServer(serve);
-    web.listen(0, '127.0.0.1');
-    await once(web, 'listening');
-    origin = 'http://127.0.0.1:' + web.address().port;
-  }
+async function checkPublication(origin, today) {
   const get = async (path) => {
     const r = await fetch(origin + path, { redirect: 'manual', signal: AbortSignal.timeout(20000) });
     assert.equal(r.status, 200, path + ' returned ' + r.status);
@@ -395,29 +400,42 @@ try {
     const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
     assert.ok(deployed(version.sha, head), 'Stale deployment: ' + version.sha);
   }
-  const lessons = parse(version);
+  const lessons = parse(version, today);
+  for (const path of ['/_scheduled/zh/', '/_scheduled/sitemap.xml', '/_scheduled/version.json']) {
+    const r = await fetch(origin + path, { redirect: 'manual', signal: AbortSignal.timeout(20000) });
+    assert.equal(r.status, 404, 'Private snapshot: ' + path);
+  }
   const sitemap = readSitemap(await get('/sitemap.xml'));
   const langs = ['zh', 'en'];
   const dates = [...new Set(lessons.map((lesson) => lesson.date))].sort().reverse();
+  assert.equal(version.latest, dates[0], 'Expected the newest complete edition through Shanghai today');
   assert.equal(lessons.length, 2 * dates.length);
+  for (const lang of langs) {
+    const future = '/' + lang + '/archive/' + shiftDate(today, 1) + '/';
+    const response = await fetch(origin + future, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(20000),
+    });
+    assert.equal(response.status, 404, 'An unpublished direct link must stay unavailable: ' + future);
+  }
   const canonicalPaths = langs.flatMap((lang) => [
     '/' + lang + '/',
     ...dates.map((date) => '/' + lang + '/archive/' + date + '/'),
   ]);
   assert.deepEqual(sitemap.map((href) => new URL(href).pathname).sort(), canonicalPaths.sort());
   const llms = await get('/llms-full.txt');
-  for (const file of [
-    '/zh/feed.xml',
-    '/en/feed.xml',
-    '/robots.txt',
-    '/llms.txt',
-    '/mark.svg',
-    '/social.png',
-  ])
+  for (const text of [
+    llms,
+    await get('/llms.txt'),
+    await get('/zh/feed.xml'),
+    await get('/en/feed.xml'),
+  ]) {
+    assert.ok(text.includes('/archive/' + dates[0] + '/'));
+    assert.ok(!text.includes('/archive/' + shiftDate(today, 1) + '/'));
+  }
+  for (const file of ['/robots.txt', '/mark.svg', '/social.png'])
     assert.ok((await get(file)).length > 20, file);
   assert.equal((await fetch(origin + '/missing-route-for-check/', { redirect: 'manual' })).status, 404);
-  const channel = process.env.FEBE_BROWSER || 'chrome';
-  browser = await chromium.launch({ channel: channel === 'chromium' ? undefined : channel });
   const page = await browser.newPage({ viewport: { width: 1350, height: 810 } });
   page.setDefaultTimeout(7000);
   const errors = [];
@@ -441,6 +459,17 @@ try {
   for (const full of sitemap) {
     const path = new URL(full).pathname;
     const html = await get(path);
+    assert.ok(!html.includes('/archive/' + shiftDate(today, 1) + '/'), path);
+    if (path.includes('/archive/')) {
+      const calendar = html.match(/data-editions="([^"]+)"/)?.[1];
+      assert.ok(calendar, path);
+      const dayList = [...calendar.matchAll(/&quot;date&quot;:&quot;(\d{4}-\d{2}-\d{2})&quot;/g)];
+      assert.deepEqual(
+        dayList.map((match) => match[1]),
+        dates,
+        path,
+      );
+    }
     assert(html.includes('rel="canonical" href="' + full + '"'), path);
     assert.equal((html.match(/hreflang="/g) ?? []).length, 3, path);
     assert.ok(!html.includes('{{code:') && !html.includes('noindex'), path);
@@ -787,8 +816,35 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    `${origin} · ${version.sha} · ${sitemap.length} canonical URLs · desktop / mobile / source fidelity / runtime / i18n / fallbacks passed`,
+    `${origin} · ${version.sha} · ${dates[0]} · ${sitemap.length} canonical URLs · desktop / mobile / source fidelity / runtime / i18n / fallbacks passed`,
   );
+  await page.close();
+}
+
+try {
+  let origin = 'https://fede.day';
+  if (!live) {
+    execFileSync(process.execPath, ['scripts/build.mjs', '--production', '--rollover'], {
+      env: { ...process.env, FEDE_OUT_DIR: dist },
+    });
+    manifest = JSON.parse(readFileSync(join(dist, 'version.json'), 'utf8'));
+    web = createServer(serve);
+    web.listen(0, '127.0.0.1');
+    await once(web, 'listening');
+    origin = 'http://127.0.0.1:' + web.address().port;
+  }
+  const channel = process.env.FEBE_BROWSER || 'chrome';
+  browser = await chromium.launch({ channel: channel === 'chromium' ? undefined : channel });
+  if (manifest?.scheduled) {
+    // Test the same build on both sides of midnight. Only this loopback server
+    // accepts a simulated clock. Production never reads a client date.
+    const midnight = Date.parse(shiftDate(manifest.latest, 1) + 'T00:00:00+08:00');
+    for (clock of [new Date(midnight - 1), new Date(midnight)]) {
+      await checkPublication(origin, shanghaiDate(clock));
+    }
+  } else {
+    await checkPublication(origin, shanghaiDate());
+  }
 } finally {
   try {
     await browser?.close();

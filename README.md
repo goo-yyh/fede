@@ -2,7 +2,9 @@
 
 [中文阅读](https://fede.day/zh/) · [English](https://fede.day/en/) · [项目设计](specs/0001_febe.day_项目开发设计方案.md) · [创作与补跑](editorial/daily.md)
 
-每天一道前端题、一道 Rust 后端题。「今日」和「历史」均按天展示两题。默认打开项目目录里的「题目.md / Question.md」，显示场景、约束和预期行为。选择源码后即可用整个阅读区查看实现。代码按当前语言显示和复制注释。页面支持运行预览或查看实测输出，Rust CLI 从成稿还原并验证示例。部署为静态站，无需数据库。
+每天一道前端题、一道 Rust 后端题。「今日」和「历史」均按天展示两题。默认打开项目目录里的「题目.md / Question.md」，显示场景、约束和预期行为。选择源码后即可用整个阅读区查看实现。代码按当前语言显示和复制注释。页面支持运行预览或查看实测输出，Rust CLI 从成稿还原并验证示例。站点采用 Astro 静态构建，无需数据库。
+
+**每天提前备好下一期。** 例如 18 日备齐 18 日和 19 日共四题，19 日只需再备 20 日的两题。两期齐全且通过审核和验证后，明日稿可以提前推送到公开仓库的 `main`。网站预构建两版静态页面，由 Vercel 按请求时的上海日期选择。零点前月历、历史直链、订阅和索引均不提供明日题。零点起访问或刷新首页即可读到新一期，无需重新部署。
 
 ## 本地开发
 
@@ -21,15 +23,16 @@ npm run dev
 
 | 操作 | 命令 |
 |---|---|
-| 预览当天缺失方向、检索范围 | `npm run daily -- --plan` |
-| 生成并验证缺失方向，保留待审文稿 | `npm run daily`，需要可用的 Codex CLI 登录和联网检索 |
-| 导入外部文稿 | `npm run daily -- --from <草稿目录> --date YYYY-MM-DD` |
+| 按上海日期查看今天和明天各缺哪些题、检索范围 | `npm run daily -- --plan` |
+| 依次补齐今天和明天，只生成缺少的方向并验证，保留待审文稿 | `npm run daily`，需要可用的 Codex CLI 登录和联网检索 |
+| 只检查指定日期 | `npm run daily -- --date YYYY-MM-DD --plan` |
+| 导入单日文稿，省略日期时仅导入上海当天的题目 | `npm run daily -- --from <草稿目录> --date YYYY-MM-DD` |
 | 从单篇或整个日期还原与验证 | `npm run verify -- --strict content/YYYY-MM-DD` |
 | 运行临时站点验收，结束后删除 | `npm run check-site` |
-| 生成可部署静态站 | `npm run build:vercel`，输出到 `dist/` |
+| 运行生产构建 | `npm run build:vercel` |
 | 检查线上版本和真实页面 | `npm run check-site -- --live` |
 
-站点代码在 `apps/web/src`，离线工具在 `crates/febe`。用 [`$fede-daily`](.agents/skills/fede-daily/SKILL.md) 正式出题时，两题验证和审核通过后默认[直接发布并核验](editorial/daily.md#审核通过后发布)。只看本地效果时请注明「仅预览」。单独运行 `npm run daily` 只生成并验证本地待审稿。部署和维护见 [AGENTS.md](AGENTS.md)。
+站点代码在 `apps/web/src`，离线工具在 `crates/febe`。用 [`$fede-daily`](.agents/skills/fede-daily/SKILL.md) 正式出题时，默认逐期补缺，审核和验证通过后[直接发布并核验](editorial/daily.md#审核通过后发布)。指定日期只处理该日。仅预览、仅导入或单独运行 `npm run daily` 均不推送。部署和维护见 [AGENTS.md](AGENTS.md)。
 
 ## 运行边界
 

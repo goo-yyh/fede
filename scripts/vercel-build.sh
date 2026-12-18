@@ -10,4 +10,8 @@ if ! command -v cargo >/dev/null 2>&1 || ! rustc --version | grep -Eq 'rustc 1\.
   sh "$tool/rustup-init.sh" -y --profile minimal --no-modify-path --default-toolchain 1.96.0
   export PATH="$CARGO_HOME/bin:$PATH"
 fi
-node scripts/build.mjs --production
+if [ "${VERCEL:-}" = 1 ]; then
+  node scripts/build.mjs --production --rollover
+else
+  node scripts/build.mjs --production
+fi

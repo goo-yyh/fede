@@ -26,6 +26,7 @@ function withDescription(lesson, lang, text) {
 }
 
 function setup(t) {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(date + 'T15:59:59.999Z') });
   const work = mkdtempSync(join(tmpdir(), 'fede-workflow-test-'));
   const root = join(work, 'checkout');
   const drafts = join(work, 'drafts');
@@ -49,6 +50,18 @@ function setup(t) {
     assert.deepEqual(readdirSync(work).sort(), ['checkout', 'drafts', 'temp']);
   };
   return { root, drafts, destination, run, clean };
+}
+
+// Only the npm wrapper restores the real PATH to run the verifier.
+function editorBin(root) {
+  const bin = join(root, 'bin');
+  mkdirSync(bin);
+  writeFileSync(
+    join(bin, 'npm'),
+    `#!/bin/sh\nPATH=${JSON.stringify(process.env.PATH)}; export PATH\nexec npm "$@"\n`,
+    { mode: 0o700 },
+  );
+  return bin;
 }
 
 test('a blank line sets the outcome boundary independently of sentence counts', () => {
@@ -96,10 +109,116 @@ test('offline plan has per-track time-bounded queries and rejects invalid identi
   clean();
 });
 
+test('default plan fixes both days and the research window at Shanghai startup, even over New Year', async (t) => {
+  const { root, run, clean } = setup(t);
+  t.mock.timers.setTime(Date.parse('2026-12-31T15:59:59.999Z'));
+  const pending = daily(['--plan'], { root });
+  t.mock.timers.tick(1);
+  const { editions } = await pending;
+  assert.deepEqual(
+    editions.map((e) => e.date),
+    ['2026-12-31', '2027-01-01'],
+  );
+  for (const edition of editions) {
+    assert.equal(edition.action, 'plan');
+    assert.deepEqual(edition.missing, ['fe', 'be']);
+    for (const track of edition.missing)
+      assert.ok(edition.queries[track].every((q) => q.endsWith('after:2026-12-24 before:2027-01-01')));
+  }
+  const next = await daily(['--plan', '--track', 'be'], { root });
+  assert.deepEqual(
+    next.editions.map((e) => [e.date, ...e.missing]),
+    [
+      ['2027-01-01', 'be'],
+      ['2027-01-02', 'be'],
+    ],
+  );
+  assert.match(next.editions[1].queries.be[0], /after:2026-12-25 before:2027-01-02$/);
+  assert.match((await run('--plan')).queries.fe[0], /after:2026-12-10 before:2026-12-18$/);
+  assert.deepEqual(readdirSync(root), []);
+  clean();
+});
+
+test('rolling generation keeps today on failure, resumes missing tracks, then skips both dates', async (t) => {
+  const { root, drafts, destination, clean } = setup(t);
+  const bin = editorBin(root);
+  const previous = process.env.PATH;
+  t.after(() => {
+    process.env.PATH = previous;
+  });
+  process.env.PATH = bin;
+  const tomorrow = '2026-12-18';
+  const next = join(root, 'content', tomorrow);
+  for (const folder of [destination, next]) {
+    cpSync(join(drafts, 'be'), join(folder, 'be'), { recursive: true });
+  }
+  const existing = join(next, 'be', 'lesson.md');
+  const keep = readFileSync(existing, 'utf8').replace(date, tomorrow);
+  writeFileSync(existing, keep);
+  const example = (name, day, source) => {
+    const file = '.agents/skills/fede-daily/references/examples/' + name + '/lesson.md';
+    const [, raw, body] = readFileSync(file, 'utf8').split(/^---$/m);
+    const meta = JSON.parse(raw);
+    meta.date = day;
+    Object.assign(meta.sources[0], source);
+    meta.zh.summary = meta.zh.summary.replace('。', '。\n');
+    meta.en.summary = meta.en.summary.replace('. ', '.\n');
+    return '---\n' + JSON.stringify(meta) + '\n---' + body;
+  };
+  const first = example('stream-break', date);
+  const topic = date + ' ' + JSON.parse(first.split(/^---$/m)[1]).zh.title;
+  function install(answer) {
+    writeFileSync(
+      join(bin, 'codex'),
+      `#!${process.execPath}
+const fs = require('node:fs');
+const prompt = fs.readFileSync(0, 'utf8');
+const today = prompt.includes('生成 ${date} 的一道 fe');
+if (!prompt.includes('所有事件日不晚于 ${date}，accessed 记录本次查阅日期 ${date}') ||
+    (!today && !prompt.includes(${JSON.stringify(topic)}))) process.exit(12);
+const lesson = today ? ${JSON.stringify(first)} : ${JSON.stringify(answer)};
+fs.writeFileSync('answer.json', JSON.stringify({lesson,cargoToml:'',cargoLock:''}));
+console.log(JSON.stringify({type:'item.completed',item:{type:'web_search'}}));
+`,
+      { mode: 0o700 },
+    );
+  }
+  for (const bad of [{ date: tomorrow }, { accessed: tomorrow }]) {
+    install(example('typed-width', tomorrow, bad));
+    await assert.rejects(
+      daily([], { root }),
+      /2026-12-18: Expected dated evidence available by 2026-12-17/,
+    );
+    assert.deepEqual(readdirSync(destination).sort(), ['be', 'fe']);
+    assert.deepEqual(readdirSync(next), ['be']);
+    clean();
+  }
+  install(example('typed-width', tomorrow));
+  const { editions } = await daily([], { root });
+  assert.equal(editions[0].action, 'skip');
+  assert.deepEqual(editions[1], {
+    date: tomorrow,
+    action: 'verified',
+    written: ['fe'],
+    skipped: ['be'],
+  });
+  assert.equal(readFileSync(existing, 'utf8'), keep);
+  assert.deepEqual(
+    (await daily([], { root })).editions.map((e) => e.action),
+    ['skip', 'skip'],
+  );
+  t.mock.timers.tick(1);
+  const after = await daily(['--plan'], { root });
+  assert.deepEqual(
+    after.editions.map((e) => [e.date, ...e.missing]),
+    [[tomorrow], ['2026-12-19', 'fe', 'be']],
+  );
+  clean();
+});
+
 test('offline editor checks track references, editorial rules, search, repair and isolation', async (t) => {
   const { root, run, clean } = setup(t);
-  const bin = join(root, 'bin');
-  mkdirSync(bin);
+  const bin = editorBin(root);
   const file = '.agents/skills/fede-daily/references/examples/stream-break/lesson.md';
   const legacy = readFileSync(file, 'utf8');
   const zh = '预览读完开头就退出，下一位读者读不到剩余内容。\n依次传入 A 和 B，分别试用两种退出方式。';
@@ -141,13 +260,6 @@ test('offline editor checks track references, editorial rules, search, repair an
   const badRange = lesson.replaceAll(/-\d+}}/g, '-999999}}');
   assert.notEqual(badRange, lesson);
   const previous = process.env.PATH;
-  // No model invocation. Limit PATH to the test doubles. Only the npm
-  // wrapper restores the real executable path for the local verifier.
-  writeFileSync(
-    join(bin, 'npm'),
-    `#!/bin/sh\nPATH=${JSON.stringify(previous)}; export PATH\nexec npm "$@"\n`,
-    { mode: 0o700 },
-  );
   function install(search, first = badRange, retry = lesson, track = 'fe') {
     const editor = `#!${process.execPath}
 const fs = require('node:fs');
@@ -197,8 +309,9 @@ console.log(JSON.stringify({type:'item.completed',item:{type:${JSON.stringify(se
     install(true, undated, future);
     await assert.rejects(run('--track', 'fe'), /Expected dated evidence/);
     clean();
-    const renamed = references.fe.replace(/"(title|focus)": ".+"/g, '"$1": "Different"');
-    install(true, references.fe, renamed);
+    const copy = references.fe.replace(/"accessed": ".+"/g, `"accessed": "${date}"`);
+    const renamed = copy.replace(/"(title|focus)": ".+"/g, '"$1": "Different"');
+    install(true, copy, renamed);
     await assert.rejects(run('--track', 'fe'), /Repeated topic/);
     clean();
     const prior = join(root, 'content', '2026-12-16', 'fe');
@@ -263,8 +376,8 @@ test('manual imports reject vague prompts and incomplete comment pairs before wr
   }
 });
 
-test('real double import seals the copy, verifies both runtimes and skips completed dates', async (t) => {
-  const { drafts, destination, run, clean } = setup(t);
+test('undated manual import only reads today, seals the copy and verifies both runtimes', async (t) => {
+  const { root, drafts, destination, run, clean } = setup(t);
   const file = join(drafts, 'fe', 'lesson.md');
   const original = readFileSync(file, 'utf8');
   const [, raw, body] = original.split(/^---$/m);
@@ -272,7 +385,9 @@ test('real double import seals the copy, verifies both runtimes and skips comple
   delete meta.excerpts;
   const unsealed = '---\n' + JSON.stringify(meta) + '\n---' + body;
   writeFileSync(file, unsealed);
-  const result = await run('--from', drafts);
+  const result = await daily(['--from', drafts], { root });
+  assert.equal(result.date, date);
+  assert.deepEqual(readdirSync(join(root, 'content')), [date]);
   assert.deepEqual(result.written, ['fe', 'be']);
   assert.deepEqual(readdirSync(join(destination, 'be')).sort(), ['deps', 'lesson.md']);
   assert.deepEqual(readdirSync(join(destination, 'be', 'deps')).sort(), ['Cargo.lock', 'Cargo.toml']);
@@ -331,6 +446,7 @@ test('date lock prevents a competing import and interruption releases the lease'
   const rejected = assert.rejects(running, /interrupted|aborted/);
   try {
     await assert.rejects(run('--from', drafts), /already running/);
+    await assert.rejects(daily([], { root }), /already running/);
   } finally {
     stop.abort();
     await rejected;

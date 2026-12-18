@@ -41,6 +41,9 @@ test('only home and dated history URLs are canonical', () => {
 });
 
 test('incremental selection uses edition changes and never turns an empty diff into a full sync', () => {
+  const prepared = ['content/2026-01-02/be/lesson.md', 'content/2026-01-03/fe/lesson.md'];
+  assert.deepEqual(changedDates(prepared, '2026-01-02'), ['2026-01-02']);
+  assert.deepEqual(changedDates(prepared, '2026-01-03'), ['2026-01-02', '2026-01-03']);
   const changes = changedDates([
     'content/2026-01-02/fe/lesson.md',
     'content/2026-01-02/be/deps/Cargo.lock',
