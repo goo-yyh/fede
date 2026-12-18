@@ -29,7 +29,7 @@ npm run dev
 | 生成可部署静态站 | `npm run build:vercel`，输出到 `dist/` |
 | 检查线上版本和真实页面 | `npm run check-site -- --live` |
 
-站点代码在 `apps/web/src`，离线工具在 `crates/febe`。出题技能 [`$fede-daily`](.agents/skills/fede-daily/SKILL.md) 提供四篇示例。定时入口与编辑审核分离，日常生产不会自行提交或推送。部署和维护见 [AGENTS.md](AGENTS.md)。
+站点代码在 `apps/web/src`，离线工具在 `crates/febe`。用 [`$fede-daily`](.agents/skills/fede-daily/SKILL.md) 正式出题时，两题验证和审核通过后默认[直接发布并核验](editorial/daily.md#审核通过后发布)。只看本地效果时请注明「仅预览」。单独运行 `npm run daily` 只生成并验证本地待审稿。部署和维护见 [AGENTS.md](AGENTS.md)。
 
 ## 运行边界
 

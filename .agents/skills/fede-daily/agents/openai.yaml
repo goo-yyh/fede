@@ -1,4 +1,4 @@
 interface:
-  display_name: "fede.day 每日选题"
-  short_description: "从近期热门项目和技术动态中挑选实际功能，生成并复验前端与 Rust 后端双语题目"
-  default_prompt: "使用 $fede-daily 调研近期热门项目和技术动态，分别选择一个能看出交互差异的前端功能和一个有实际业务约束的 Rust 后端功能。用具体场景、可复现的例子和分点预期写出双语题干，生成并验证完整多文件实现，清理临时文件。"
+  display_name: "fede.day 每日出题与发布"
+  short_description: "从近期项目动态制作前端与 Rust 后端双语题目，验证和审核通过后直接发布"
+  default_prompt: "使用 $fede-daily 根据近期技术动态制作今天的前端和 Rust 后端双语题目，分别给出可复现的例子、分点预期和多文件实现，完成实测、内容审核和临时文件清理后直接发布并核验线上结果。"
