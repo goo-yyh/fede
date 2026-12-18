@@ -74,18 +74,11 @@ try {
   const scheduled = Boolean(tomorrow && process.argv.includes('--rollover'));
   render(site, lessons, today, scheduled);
   if (scheduled) {
-    const staged = join(job, 'tomorrow');
+    // Astro renames assets from .astro into the output. On Vercel /tmp
+    // is a separate filesystem, so build both versions under the site root.
+    const staged = join(site, '_scheduled');
     render(staged, lessons, tomorrow);
-    for (const path of [
-      'zh',
-      'en',
-      '404.html',
-      'sitemap.xml',
-      'llms.txt',
-      'llms-full.txt',
-      'version.json',
-    ])
-      cpSync(join(staged, path), join(site, '_scheduled', path), { recursive: true });
+    // Both sets of HTML refer to root-relative, content-hashed assets.
     cpSync(join(staged, '_astro'), join(site, '_astro'), { recursive: true, force: false });
   }
 } finally {
