@@ -2,12 +2,13 @@
 {
   "date": "2026-12-21",
   "track": "fe",
-  "revision": 2,
+  "revision": 3,
   "types": [
     "工程实现",
     "工程难题"
   ],
   "tags": [
+    "Vue 3",
     "CSS gradients",
     "Pointer Events",
     "Keyboard navigation"
@@ -18,7 +19,7 @@
       "url": "https://github.com/AI-SLOP-BOX/ameui/pull/355",
       "date": "2026-12-17",
       "accessed": "2026-12-21",
-      "status": "Merged. The Rust widget tracks the original stop across a sort instead of looking it up by position. This independent browser example uses stable DOM handles and a sorted copy for CSS. The album, colors, controls and positions are local choices."
+      "status": "Merged. The Rust widget tracks the original stop across a sort instead of looking it up by position. This independent browser example uses stable Vue keys for the handles and a sorted copy for CSS. The album, colors, controls and positions are local choices."
     },
     {
       "title": "MDN · Element.setPointerCapture()",
@@ -45,20 +46,21 @@
   "zh": {
     "title": "两枚渐变色标重合后，别拖走另一枚",
     "summary": "给《Solstice》唱片封面调色时，两枚色标一旦重合，继续拖动就可能带走另一种颜色。请让抓住的色标始终跟手，封面也跟着变色。\n色带上方的「紫罗兰」在 40%，下方的「珊瑚橙」在 60%。按住橙色色标向左拖，在 40% 处稍停，别松手，继续拖到 30% 再松开。\n\n两枚色标在 40% 处上下对齐，封面上的紫色和橙色之间出现一条清晰的水平分界线。\n继续向左拖时，只有珊瑚橙跟着走。到 30% 时，封面上橙色在紫色上方，紫罗兰仍在 40%。\n松手后直接按一次右方向键，珊瑚橙移到 31%。点「重置」，两枚色标和封面恢复原样。",
-    "focus": "拖动渐变色标越过同位点时，保留原手柄的指针捕获和键盘焦点，仅对传给 CSS 的色标副本排序。同位时两枚手柄仍可分别命中。",
+    "focus": "Vue 用固定 ID 复用色标手柄，拖动时跟踪按下的色标，保留指针捕获和键盘焦点。只有传给 CSS 的渐变副本按位置排序。",
     "result": "两枚色标在 40% 处形成分界线。珊瑚橙越过紫罗兰到达 30%，右方向键只把珊瑚橙移到 31%。",
     "reason": ""
   },
   "en": {
     "title": "Keep dragging the same gradient stop when two stops meet",
     "summary": "While editing the Solstice record sleeve, you can accidentally pick up the other color when two stops meet. Keep the original stop under your pointer and update the cover as you drag.\nViolet starts above the strip at 40% and Coral below it at 60%. Drag Coral left, pause at 40% without releasing, then continue to 30% and release.\n\nAt 40% the handles line up vertically. A sharp horizontal edge separates violet and coral on the cover.\nOnly Coral moves as you keep dragging left. At 30%, coral appears above violet on the cover. Violet stays at 40%.\nWithout clicking again, press the right arrow once. Coral moves to 31%. Click Reset to restore both stops and the original cover.",
-    "focus": "Keep pointer capture and keyboard focus on the original gradient handle. Sort only a copy for CSS and keep both handles independently reachable when their positions coincide.",
+    "focus": "Key Vue handles by stop ID and track the pressed stop to retain pointer capture and keyboard focus. Sort only the copy used for the CSS gradient.",
     "result": "The stops form a hard edge at 40%. Coral crosses Violet to reach 30%, and the right arrow moves only Coral to 31%.",
     "reason": ""
   },
   "mode": "browser",
+  "runtime": "vue",
   "entry": "index.html",
-  "environment": "Chrome 159.0.8154.108 · macOS arm64",
+  "environment": "Vue 3.5.47 · Chrome 159.0.8154.108 · macOS arm64",
   "checks": [
     {
       "selector": "#rail [role=slider]:visible",
@@ -168,238 +170,301 @@
   "output": "",
   "excerpts": {
     "editor.css:80-108": "c48ab401190ade2a",
-    "editor.js:103-122": "e34c91b8d12f1192",
-    "editor.js:20-47": "74a669a4a6168dd0",
-    "editor.js:49-85": "609c2ae843c57d92"
+    "editor.js:17-24": "c440d4fd5ada0bae",
+    "editor.js:33-61": "7b48a1510b02350e",
+    "editor.js:63-87": "79e87d7cbf318c91",
+    "panel.js:36-71": "752d90ca999411c7"
   }
 }
 ---
 
 @@ zh solution
 ### 代码
-{{code:editor.js:49-85}}
-{{code:editor.js:20-47}}
+{{code:editor.js:17-24}}
+{{code:editor.js:33-61}}
+{{code:panel.js:36-71}}
+{{code:editor.js:63-87}}
 {{code:editor.css:80-108}}
-{{code:editor.js:103-122}}
 
 @@ en solution
 ### Code
-{{code:editor.js:49-85}}
-{{code:editor.js:20-47}}
+{{code:editor.js:17-24}}
+{{code:editor.js:33-61}}
+{{code:panel.js:36-71}}
+{{code:editor.js:63-87}}
 {{code:editor.css:80-108}}
-{{code:editor.js:103-122}}
 
 @@ file index.html html
-<main>
-  <figure>
-    <div class="album" aria-hidden="true">
-      <div class="disc"></div>
-      <div class="sleeve">
-        <b>Solstice</b>
-        <span>NOA &nbsp; / &nbsp; FIELD NOTES</span>
-        <div class="sun"></div>
-        <footer>
-          <span>ORBIT RECORDS</span>
-          <span>OR–024 &nbsp; 33⅓ RPM</span>
-        </footer>
-      </div>
-    </div>
-  </figure>
-  <section>
-    <header>
-      <h1></h1>
-      <button id="reset" type="button"></button>
-    </header>
-    <p id="hint"></p>
-    <div id="rail">
-      <div id="violet" role="slider" tabindex="0">
-        <span aria-hidden="true"></span>
-      </div>
-      <div id="coral" role="slider" tabindex="0">
-        <span aria-hidden="true"></span>
-      </div>
-    </div>
-    <div id="controls"></div>
-  </section>
-</main>
+<div id="app"></div>
 
 @@ file editor.js javascript
-const $ = (query) => document.querySelector(query);
+const { reactive, ref, computed, onMounted, onUnmounted, h } = Vue;
 const t = (zh, en) => (document.documentElement.lang === 'zh' ? zh : en);
-const rail = $('#rail');
-const stops = [
-  {
-    thumb: $('#violet'),
-    name: t('紫罗兰', 'Violet'),
-    color: '#8864ff',
-    start: 40,
-  },
-  {
-    thumb: $('#coral'),
-    name: t('珊瑚橙', 'Coral'),
-    color: '#ff7043',
-    start: 60,
-  },
-];
-let drag = null;
 
-function paint() {
-  // [zh] 只给渐变的副本排序。同位时保留紫、橙的顺序，手柄和焦点留在原节点。
-  // [en] Sort a copy for paint only. Ties stay violet then coral, leaving the handles and focus in place.
-  const colors = stops
-    .toSorted((a, b) => a.at - b.at)
-    .map((stop) => stop.color + ' ' + stop.at + '%');
-  $('main').style.setProperty(
-    '--ramp',
-    ['#181647', ...colors, '#ffea9b'].join(', '),
+function useGradient() {
+  const stops = reactive(
+    [
+      {
+        id: 'violet',
+        name: t('紫罗兰', 'Violet'),
+        color: '#8864ff',
+        start: 40,
+      },
+      { id: 'coral', name: t('珊瑚橙', 'Coral'), color: '#ff7043', start: 60 },
+    ].map((stop) => ({ ...stop, at: stop.start })),
   );
-  for (const stop of stops) {
-    const { thumb, at, row } = stop;
-    thumb.style.left = at + '%';
-    thumb.querySelector('span').textContent = at + '%';
-    thumb.classList.toggle('near-end', at > 75);
-    thumb.setAttribute('aria-valuenow', at);
-    thumb.setAttribute('aria-valuetext', at + '%');
-    row.querySelector('output').value = at + '%';
-    row.querySelector('.less').disabled = at === 0;
-    row.querySelector('.more').disabled = at === 100;
-    row.classList.toggle('active', thumb.matches(':focus'));
+
+  // [zh] 只有渐变按位置排序。Vue 用固定的色标 ID 复用手柄，重合时也不交换节点。
+  // [en] Sort only the gradient. Stable stop IDs keep Vue from swapping handles when positions tie.
+  const ramp = computed(() => {
+    const colors = stops
+      .toSorted((a, b) => a.at - b.at)
+      .map((stop) => stop.color + ' ' + stop.at + '%');
+    return ['#181647', ...colors, '#ffea9b'].join(', ');
+  });
+
+  const rail = ref(null);
+  let drag = null;
+
+  function move(stop, at) {
+    stop.at = Math.max(0, Math.min(100, Math.round(at)));
   }
-}
 
-function move(stop, value) {
-  stop.at = Math.max(0, Math.min(100, Math.round(value)));
-  paint();
-}
-
-function bind(stop) {
-  const { thumb } = stop;
-  thumb.onpointerdown = (event) => {
+  function start(stop, event) {
     if (drag || event.button !== 0) {
       return;
     }
     event.preventDefault();
+    const thumb = event.currentTarget;
     thumb.focus({ preventScroll: true });
-    // [zh] 捕获的是这枚手柄上的指针，经过另一枚色标时也不再按位置查找对象。
-    // [en] Capture this pointer on its handle. Never look up the target by position as the stops cross.
     thumb.setPointerCapture(event.pointerId);
-    drag = { id: event.pointerId, stop, origin: stop.at, x: event.clientX };
-  };
+    // [zh] 按下时记住色标本身。越过另一枚时，不按百分比或排序后的下标重新查找。
+    // [en] Keep the stop picked at pointer down. Never look it up by percentage or sorted index.
+    drag = {
+      stop,
+      thumb,
+      id: event.pointerId,
+      origin: stop.at,
+      x: event.clientX,
+    };
+  }
 
-  thumb.onpointermove = (event) => {
-    if (drag?.id !== event.pointerId || drag.stop !== stop) {
+  function slide(event) {
+    if (drag?.id !== event.pointerId) {
       return;
     }
-    // [zh] 用按下时的偏移量，抓在手柄边缘也不会跳到指针中心。
-    // [en] Measure from pointer down so grabbing the rim never snaps the handle to the pointer.
-    const delta = event.clientX - drag.x;
-    move(
-      stop,
-      drag.origin + (100 * delta) / rail.getBoundingClientRect().width,
-    );
-  };
+    // [zh] 用按下后的位移计算，抓住手柄边缘时也不会跳到指针中心。
+    // [en] Move by the pointer delta so grabbing the rim never snaps the handle to the pointer.
+    const width = rail.value.getBoundingClientRect().width;
+    const delta = ((event.clientX - drag.x) / width) * 100;
+    move(drag.stop, drag.origin + delta);
+  }
 
-  thumb.onpointerup = (event) => {
+  function finish(event) {
     if (drag?.id === event.pointerId) {
       drag = null;
     }
-  };
-  thumb.onpointercancel = thumb.onlostpointercapture = (event) => {
+  }
+
+  function cancel() {
+    if (!drag) {
+      return;
+    }
+    const { stop, thumb, id, origin } = drag;
+    // [zh] 先清空拖动记录，释放捕获时触发的事件就不会再次回滚。
+    // [en] Clear the gesture first so losing capture cannot roll back the edit twice.
+    drag = null;
+    stop.at = origin;
+    if (thumb.hasPointerCapture(id)) {
+      thumb.releasePointerCapture(id);
+    }
+  }
+
+  function interrupt(event) {
     if (drag?.id === event.pointerId) {
       cancel();
     }
-  };
-  thumb.onkeydown = (event) => {
-    const keys = {
-      ArrowLeft: -1,
-      ArrowDown: -1,
-      ArrowRight: 1,
-      ArrowUp: 1,
-      Home: -100,
-      End: 100,
-    };
-    if (Object.hasOwn(keys, event.key) && !drag) {
-      event.preventDefault();
-      move(stop, stop.at + keys[event.key]);
+  }
+
+  function step(stop, amount) {
+    if (!drag) {
+      move(stop, stop.at + amount);
     }
-  };
-  thumb.onfocus = thumb.onblur = paint;
-}
-
-function cancel() {
-  if (!drag) {
-    return;
   }
-  const { stop, origin, id } = drag;
-  // [zh] 先结束这次操作，释放捕获时触发的事件不能再次回滚。
-  // [en] End the gesture first so losing capture cannot roll back the edit again.
-  drag = null;
-  if (stop.thumb.hasPointerCapture(id)) {
-    stop.thumb.releasePointerCapture(id);
-  }
-  move(stop, origin);
-}
 
-document.onkeydown = (event) => {
-  if (event.key === 'Escape') {
+  function reset() {
     cancel();
+    for (const stop of stops) {
+      stop.at = stop.start;
+    }
   }
-};
-window.onblur = cancel;
+
+  onMounted(() => window.addEventListener('blur', cancel));
+  onUnmounted(() => window.removeEventListener('blur', cancel));
+
+  return {
+    stops,
+    ramp,
+    rail,
+    start,
+    slide,
+    finish,
+    interrupt,
+    cancel,
+    step,
+    reset,
+  };
+}
 
 @@ file panel.js javascript
-$('figure').setAttribute(
-  'aria-label',
-  t('Solstice 唱片封面', 'Solstice record sleeve'),
-);
-$('h1').textContent = t('封面渐变', 'Cover gradient');
-$('#hint').textContent = t(
-  '拖动色标，或用方向键微调位置。',
-  'Drag a stop. Use arrows to fine-tune.',
-);
-$('#reset').textContent = t('重置', 'Reset');
-
-for (const stop of stops) {
-  const { thumb, name, color } = stop;
-  const row = document.createElement('div');
-  row.className = 'row';
-  row.style.setProperty('--ink', color);
-  thumb.style.setProperty('--ink', color);
-  thumb.setAttribute('aria-label', name);
-  thumb.setAttribute('aria-describedby', 'hint');
-  row.innerHTML =
-    '<strong></strong><button class="less">−</button><output></output><button class="more">+</button>';
-  row.querySelector('strong').textContent = name;
-  row.querySelector('output').setAttribute('aria-label', name);
-  for (const step of [-10, 10]) {
-    const button = row.querySelector(step < 0 ? '.less' : '.more');
-    const sign = step < 0 ? '−' : '+';
-    button.setAttribute(
-      'aria-label',
-      name + ' ' + sign + t('10 个百分点', '10 percentage points'),
-    );
-    button.title = button.getAttribute('aria-label');
-    button.onclick = () => {
-      if (!drag) {
-        move(stop, stop.at + step);
-      }
-    };
-  }
-  stop.row = row;
-  $('#controls').append(row);
-  bind(stop);
+function Cover() {
+  return h(
+    'figure',
+    { 'aria-label': t('Solstice 唱片封面', 'Solstice record sleeve') },
+    [
+      h('div', { class: 'album', 'aria-hidden': true }, [
+        h('div', { class: 'disc' }),
+        h('div', { class: 'sleeve' }, [
+          h('b', 'Solstice'),
+          h('span', 'NOA \u00a0 / \u00a0 FIELD NOTES'),
+          h('div', { class: 'sun' }),
+          h('footer', [
+            h('span', 'ORBIT RECORDS'),
+            h('span', 'OR–024 \u00a0 33⅓ RPM'),
+          ]),
+        ]),
+      ]),
+    ],
+  );
 }
 
-function reset() {
-  cancel();
-  for (const stop of stops) {
-    stop.at = stop.start;
-  }
-  paint();
-}
+const keys = {
+  ArrowLeft: -1,
+  ArrowDown: -1,
+  ArrowRight: 1,
+  ArrowUp: 1,
+  Home: -100,
+  End: 100,
+};
 
-$('#reset').onclick = reset;
-reset();
+Vue.createApp({
+  setup() {
+    const editor = useGradient();
+    const focused = ref(null);
+
+    function handle(stop) {
+      const value = stop.at + '%';
+      return h(
+        'div',
+        {
+          key: stop.id,
+          id: stop.id,
+          role: 'slider',
+          tabindex: 0,
+          'aria-label': stop.name,
+          'aria-describedby': 'hint',
+          'aria-valuenow': stop.at,
+          'aria-valuetext': value,
+          class: { 'near-end': stop.at > 75 },
+          style: { left: value, '--ink': stop.color },
+          onFocus: () => {
+            focused.value = stop.id;
+          },
+          onBlur: () => {
+            focused.value = null;
+          },
+          onPointerdown: (event) => editor.start(stop, event),
+          onPointermove: editor.slide,
+          onPointerup: editor.finish,
+          onPointercancel: editor.interrupt,
+          onLostpointercapture: editor.interrupt,
+          onKeydown(event) {
+            if (Object.hasOwn(keys, event.key)) {
+              event.preventDefault();
+              editor.step(stop, keys[event.key]);
+            }
+          },
+        },
+        [h('span', { 'aria-hidden': true }, value)],
+      );
+    }
+
+    function button(stop, delta) {
+      const less = delta < 0;
+      const sign = less ? '−' : '+';
+      const label =
+        stop.name + ' ' + sign + t('10 个百分点', '10 percentage points');
+      return h(
+        'button',
+        {
+          class: less ? 'less' : 'more',
+          'aria-label': label,
+          title: label,
+          disabled: stop.at === (less ? 0 : 100),
+          onClick: () => editor.step(stop, delta),
+        },
+        sign,
+      );
+    }
+
+    function row(stop) {
+      return h(
+        'div',
+        {
+          key: stop.id,
+          class: ['row', { active: focused.value === stop.id }],
+          style: { '--ink': stop.color },
+        },
+        [
+          h('strong', stop.name),
+          button(stop, -10),
+          h('output', { 'aria-label': stop.name }, stop.at + '%'),
+          button(stop, 10),
+        ],
+      );
+    }
+
+    return () =>
+      h(
+        'main',
+        {
+          style: { '--ramp': editor.ramp.value },
+          onKeydown(event) {
+            if (event.key === 'Escape') {
+              editor.cancel();
+            }
+          },
+        },
+        [
+          h(Cover),
+          h('section', [
+            h('header', [
+              h('h1', t('封面渐变', 'Cover gradient')),
+              h(
+                'button',
+                { id: 'reset', onClick: editor.reset },
+                t('重置', 'Reset'),
+              ),
+            ]),
+            h(
+              'p',
+              { id: 'hint' },
+              t(
+                '拖动色标，或用方向键微调位置。',
+                'Drag a stop. Use arrows to fine-tune.',
+              ),
+            ),
+            h(
+              'div',
+              { id: 'rail', ref: editor.rail },
+              editor.stops.map(handle),
+            ),
+            h('div', { id: 'controls' }, editor.stops.map(row)),
+          ]),
+        ],
+      );
+  },
+}).mount('#app');
 
 @@ file cover.css css
 figure {
@@ -708,6 +773,10 @@ output {
   width: 4ch;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+#app {
+  display: contents;
 }
 
 @media (max-width: 620px) {

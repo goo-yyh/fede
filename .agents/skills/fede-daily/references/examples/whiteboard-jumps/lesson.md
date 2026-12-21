@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "fe",
-  "revision": 10,
+  "revision": 11,
   "types": [
     "工程实现",
     "工程难题"
@@ -10,7 +10,7 @@
   "tags": [
     "SVG",
     "Pointer Events",
-    "JavaScript"
+    "React"
   ],
   "sources": [
     {
@@ -58,8 +58,9 @@
     "reason": ""
   },
   "mode": "browser",
+  "runtime": "react",
   "entry": "index.html",
-  "environment": "Chrome 159.0.8154.59 · macOS arm64",
+  "environment": "Chrome 159 · React 18.3.1",
   "checks": [
     {
       "selector": ".wire",
@@ -220,61 +221,26 @@
   ],
   "output": "",
   "excerpts": {
-    "src/board.js:58-80": "d6ad953414d7895a",
+    "src/board.js:99-132": "5b0118a9f6bbb629",
     "src/bridges.js:1-56": "967c736fa8a829ba",
-    "src/drag.js:3-48": "d889b666691211a0"
+    "src/drag.js:1-61": "4839d5beb3af14ae"
   }
 }
 ---
 @@ zh solution
 ### 代码
 {{code:src/bridges.js:1-56}}
-{{code:src/board.js:58-80}}
-{{code:src/drag.js:3-48}}
+{{code:src/board.js:99-132}}
+{{code:src/drag.js:1-61}}
 
 @@ en solution
 ### Code
 {{code:src/bridges.js:1-56}}
-{{code:src/board.js:58-80}}
-{{code:src/drag.js:3-48}}
+{{code:src/board.js:99-132}}
+{{code:src/drag.js:1-61}}
 
 @@ file index.html html
-<main lang="en">
-  <header>
-    <strong>Wireboard</strong>
-    <nav aria-label="Line jumps">
-      <button id="arc" aria-pressed="true">Arc</button>
-      <button id="gap" aria-pressed="false">Gap</button>
-      <button id="flat" aria-pressed="false">Flat</button>
-    </nav>
-  </header>
-  <svg viewBox="0 0 560 320" aria-label="Drag between dots to draw a wire">
-    <defs>
-      <pattern
-        id="grid"
-        width="20"
-        height="20"
-        patternUnits="userSpaceOnUse"
-        x="-10"
-        y="-10"
-      >
-        <circle cx="10" cy="10" r="1.5" fill="#d8dce3" />
-      </pattern>
-    </defs>
-    <rect width="560" height="320" fill="url(#grid)" />
-    <g id="wires">
-      <g id="saved"></g>
-      <g id="draft"></g>
-    </g>
-  </svg>
-  <footer>
-    <button id="undo">↶ Undo</button>
-    <button id="clear">Clear</button>
-    <button id="sample">Example</button>
-    <output></output>
-  </footer>
-  <small>Drag between grid points to draw a connector.</small>
-</main>
+<div id="app"></div>
 
 @@ file src/bridges.js javascript
 function segments([[x, y], [u, v]]) {
@@ -334,6 +300,69 @@ function buildPath(wire, below, style) {
   return { path, count, parts };
 }
 
+@@ file src/drag.js javascript
+function snap({ currentTarget, clientX, clientY }) {
+  // [zh] 先把屏幕坐标变回画布坐标，再吸附到网格，缩放后仍然对齐。
+  // [en] Invert the view transform before snapping so zoom preserves alignment.
+  const point = new DOMPoint(clientX, clientY).matrixTransform(
+    currentTarget.getScreenCTM().inverse(),
+  );
+  const grid = (n, size) =>
+    Math.max(20, Math.min(size - 20, Math.round(n / 20) * 20));
+  return [grid(point.x, 560), grid(point.y, 320)];
+}
+
+function useDrawing(commit) {
+  const drag = React.useRef(null);
+  const [draft, setDraft] = React.useState(null);
+
+  function start(event) {
+    if (drag.current || event.button !== 0) {
+      return;
+    }
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { id: event.pointerId, origin: snap(event) };
+  }
+
+  function move(event) {
+    if (drag.current?.id === event.pointerId) {
+      setDraft([drag.current.origin, snap(event)]);
+    }
+  }
+
+  // [zh] 捕获被取消时清掉预览，未完成的线不能进入撤销历史。
+  // [en] On capture loss, discard the preview without adding an undo step.
+  function cancel(event) {
+    if (drag.current?.id === event.pointerId) {
+      drag.current = null;
+      setDraft(null);
+    }
+  }
+
+  function finish(event) {
+    if (drag.current?.id !== event.pointerId) {
+      return;
+    }
+    const { origin } = drag.current;
+    const end = snap(event);
+    if (origin[0] !== end[0] || origin[1] !== end[1]) {
+      commit([origin, end]);
+    }
+    cancel(event);
+  }
+
+  return {
+    draft,
+    events: {
+      onPointerDown: start,
+      onPointerMove: move,
+      onPointerUp: finish,
+      onPointerCancel: cancel,
+      onLostPointerCapture: cancel,
+    },
+  };
+}
+
 @@ file src/board.js javascript
 const example = [
   [
@@ -354,141 +383,140 @@ const example = [
   ],
 ];
 const colors = ['#087f72', '#5054cf', '#df591e', '#b43d78'];
-const svg = document.querySelector('svg');
-const saved = document.querySelector('#saved');
-const draft = document.querySelector('#draft');
-const below = [];
-let committed = 0;
-const undo = document.querySelector('#undo');
-const clearBoard = document.querySelector('#clear');
-const modes = document.querySelectorAll('nav button');
-let routes = example.slice();
-let mode = 'arc';
+const h = React.createElement;
+const hint =
+  document.documentElement.lang === 'zh'
+    ? '在两个网格点之间拖动画线。'
+    : 'Drag between grid points to draw a connector.';
 
-function shape(tag, attrs) {
-  const node = document.createElementNS(svg.namespaceURI, tag);
-  for (const [key, value] of Object.entries(attrs)) {
-    node.setAttribute(key, value);
-  }
-  return node;
-}
-
-function renderWire(wire, index) {
-  const { path, count, parts } = buildPath(wire, below, mode);
+function wireShape(wire, index, path, mode) {
   const stroke = colors[index % colors.length];
-  const group = shape('g', { stroke });
-  if (mode === 'arc') {
-    group.append(shape('path', { d: path, class: 'outline' }));
-  }
-  group.append(shape('path', { d: path, class: 'wire' }));
-  for (const [cx, cy] of wire) {
-    group.append(shape('circle', { cx, cy, r: 6 }));
-  }
-  return { group, count, parts };
+  return h(
+    'g',
+    { key: index, stroke },
+    mode === 'arc' && h('path', { d: path, className: 'outline' }),
+    h('path', { d: path, className: 'wire' }),
+    wire.map(([cx, cy], i) => h('circle', { key: i, cx, cy, r: 6 })),
+  );
 }
 
-function statusText(total) {
-  document.querySelector('output').textContent =
-    total === 1 ? '1 crossing' : total + ' crossings';
+function savedLayer(routes, mode) {
+  const below = [];
+  let count = 0;
+  const shapes = routes.map((wire, index) => {
+    const result = buildPath(wire, below, mode);
+    below.push(...result.parts);
+    count += result.count;
+    return wireShape(wire, index, result.path, mode);
+  });
+  return { below, count, layer: h('g', { id: 'saved' }, shapes) };
 }
 
-function preview(wire) {
+function Grid() {
+  const pattern = {
+    id: 'grid',
+    width: 20,
+    height: 20,
+    patternUnits: 'userSpaceOnUse',
+    x: -10,
+    y: -10,
+  };
+  return h(
+    React.Fragment,
+    null,
+    h(
+      'defs',
+      null,
+      h(
+        'pattern',
+        pattern,
+        h('circle', { cx: 10, cy: 10, r: 1.5, fill: '#d8dce3' }),
+      ),
+    ),
+    h('rect', { width: 560, height: 320, fill: 'url(#grid)' }),
+  );
+}
+
+function Toolbar({ mode, setMode }) {
+  return h(
+    'header',
+    null,
+    h('strong', null, 'Wireboard'),
+    h(
+      'nav',
+      { 'aria-label': 'Line jumps' },
+      ['Arc', 'Gap', 'Flat'].map((label) => {
+        const id = label.toLowerCase();
+        return h(
+          'button',
+          {
+            key: id,
+            id,
+            'aria-pressed': mode === id,
+            onClick: () => setMode(id),
+          },
+          label,
+        );
+      }),
+    ),
+  );
+}
+
+function Board() {
+  const [routes, setRoutes] = React.useState(example);
+  const [mode, setMode] = React.useState('arc');
+  const { draft, events } = useDrawing((wire) =>
+    setRoutes((prev) => [...prev, wire]),
+  );
+
   // [zh] 仅新线跨越旧线，拖动时可以复用已绘制的图层和线段。
   // [en] Only the newest wire jumps. Reuse the existing layer and segments.
-  const { group, count } = renderWire(wire, routes.length);
-  draft.replaceChildren(group);
-  statusText(committed + count);
-}
+  const saved = React.useMemo(() => savedLayer(routes, mode), [routes, mode]);
+  const preview = draft && buildPath(draft, saved.below, mode);
+  const total = saved.count + (preview?.count ?? 0);
+  const disabled = !routes.length;
+  const undo = () => setRoutes((prev) => prev.slice(0, -1));
 
-function draw() {
-  below.length = 0;
-  committed = 0;
-  const layer = document.createDocumentFragment();
-  routes.forEach((wire, index) => {
-    const { group, count, parts } = renderWire(wire, index);
-    layer.append(group);
-    below.push(...parts);
-    committed += count;
-  });
-  saved.replaceChildren(layer);
-  draft.replaceChildren();
-  statusText(committed);
-  undo.disabled = clearBoard.disabled = !routes.length;
-}
-
-for (const button of modes) {
-  button.onclick = () => {
-    mode = button.id;
-    for (const item of modes) {
-      item.setAttribute('aria-pressed', item === button);
-    }
-    draw();
-  };
-}
-
-undo.onclick = () => {
-  routes.pop();
-  draw();
-};
-clearBoard.onclick = () => {
-  routes = [];
-  draw();
-};
-document.querySelector('#sample').onclick = () => {
-  routes = example.slice();
-  draw();
-};
-draw();
-
-@@ file src/drag.js javascript
-let drag = null;
-
-function snap({ clientX, clientY }) {
-  // [zh] 先把屏幕坐标变回画布坐标，再吸附到网格，缩放后仍然对齐。
-  // [en] Invert the view transform before snapping so zoom preserves alignment.
-  const point = new DOMPoint(clientX, clientY).matrixTransform(
-    svg.getScreenCTM().inverse(),
+  return h(
+    'main',
+    null,
+    h(Toolbar, { mode, setMode }),
+    h(
+      'svg',
+      { viewBox: '0 0 560 320', 'aria-label': hint, ...events },
+      h(Grid),
+      h(
+        'g',
+        { id: 'wires' },
+        saved.layer,
+        h(
+          'g',
+          { id: 'draft' },
+          preview && wireShape(draft, routes.length, preview.path, mode),
+        ),
+      ),
+    ),
+    h(
+      'footer',
+      null,
+      h('button', { id: 'undo', disabled, onClick: undo }, '↶ Undo'),
+      h(
+        'button',
+        { id: 'clear', disabled, onClick: () => setRoutes([]) },
+        'Clear',
+      ),
+      h(
+        'button',
+        { id: 'sample', onClick: () => setRoutes(example) },
+        'Example',
+      ),
+      h('output', null, total === 1 ? '1 crossing' : total + ' crossings'),
+    ),
+    h('small', null, hint),
   );
-  const grid = (n, size) =>
-    Math.max(20, Math.min(size - 20, Math.round(n / 20) * 20));
-  return [grid(point.x, 560), grid(point.y, 320)];
 }
 
-svg.onpointerdown = (event) => {
-  if (drag || event.button !== 0) {
-    return;
-  }
-  svg.setPointerCapture(event.pointerId);
-  drag = { id: event.pointerId, start: snap(event) };
-};
-
-svg.onpointermove = (event) => {
-  if (drag?.id === event.pointerId) {
-    preview([drag.start, snap(event)]);
-  }
-};
-
-svg.onpointerup = (event) => {
-  if (drag?.id !== event.pointerId) {
-    return;
-  }
-  const end = snap(event);
-  if (drag.start[0] !== end[0] || drag.start[1] !== end[1]) {
-    routes.push([drag.start, end]);
-  }
-  drag = null;
-  draw();
-};
-
-// [zh] 捕获被取消时清掉预览，未完成的线不能进入撤销历史。
-// [en] On capture loss, discard the preview without adding an undo step.
-svg.onlostpointercapture = (event) => {
-  if (drag?.id === event.pointerId) {
-    drag = null;
-    draft.replaceChildren();
-    statusText(committed);
-  }
-};
+ReactDOM.createRoot(document.getElementById('app')).render(h(Board));
 
 @@ file board.css css
 body {

@@ -232,6 +232,7 @@ test('offline editor checks track references, editorial rules, search, repair an
   const rules = readFileSync('.agents/skills/fede-daily/SKILL.md', 'utf8');
   const frontend = readFileSync('.agents/skills/fede-daily/references/frontend.md', 'utf8').trim();
   assert.ok(frontend.includes('## 按读者操作验收'));
+  assert.ok(frontend.includes('## 用组件表达交互'));
   const agents = readFileSync('AGENTS.md', 'utf8').replaceAll('\r\n', '\n');
   const heading = '## 每日选题与出题标准';
   const start = agents.indexOf(heading);
@@ -273,6 +274,7 @@ if (!allowed.every(value=>args.includes(value)) || process.env.FEDE_DUMMY_SECRET
  !['shell_tool','unified_exec'].every(tool=>args[args.indexOf(tool)-1]==='--disable') ||
  !prompt.includes(${JSON.stringify(standards)}) ||
  prompt.includes(${JSON.stringify(frontend)}) !== ${track === 'fe'} ||
+ prompt.includes('含 JS 时必须选择 React 或 Vue') !== ${track === 'fe'} ||
  prompt.includes('## 内容与生产') || prompt.includes('## 页面与验收') || prompt.includes('## 发布与线上核验') ||
  !prompt.includes(${JSON.stringify(references[track])}) ||
  prompt.includes(${JSON.stringify(references[track === 'fe' ? 'be' : 'fe'])}) ||
@@ -373,6 +375,26 @@ test('manual imports reject vague prompts and incomplete comment pairs before wr
     assert.notEqual(draft, lesson);
     writeFileSync(path, draft);
     await assert.rejects(run('--from', drafts, '--track', 'be'), reason);
+    assert.equal(readFileSync(path, 'utf8'), draft);
+    assert.deepEqual(readdirSync(root), []);
+    clean();
+  }
+});
+
+test('a new manual FE import cannot drop its framework or mislabel the runtime', async (t) => {
+  const { root, drafts, clean } = setup(t);
+  const path = join(drafts, 'fe', 'lesson.md');
+  const [, raw, body] = readFileSync(path, 'utf8').split(/^---$/m);
+  const meta = JSON.parse(raw);
+  assert.equal(meta.runtime, 'vue');
+  meta.date = '2026-12-21';
+  for (const runtime of [undefined, 'react']) {
+    const draft = '---\n' + JSON.stringify({ ...meta, runtime }) + '\n---' + body;
+    writeFileSync(path, draft);
+    await assert.rejects(
+      daily(['--date', meta.date, '--track', 'fe', '--from', drafts], { root }),
+      runtime ? /missing framework entry call createRoot/ : /JavaScript requires runtime/,
+    );
     assert.equal(readFileSync(path, 'utf8'), draft);
     assert.deepEqual(readdirSync(root), []);
     clean();

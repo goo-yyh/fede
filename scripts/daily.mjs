@@ -300,7 +300,7 @@ function prompt({ example, recent }, task) {
 解题思路只写在关键代码旁。每处自然语言注释都用相邻、同缩进的两行，先 [zh] 后 [en]。例如 JS 和 Rust 用 // [zh] 中文 和 // [en] English，其他语言按文件契约。中文页面只显示中文注释，英文页面只显示英文注释。
 lesson 字段是完整 lesson.md 原文。--- 包围的 JSON 头之后，每种语言只留一节，节内只有一个短标题和行段标记。两组标记相同，第一处指向关键实现。随后直接给出全部逻辑文件。
 一手 HTTPS 来源保存在 JSON 头的 sources 中，至少有一条注明具体日期的事件，所有事件日不晚于 ${task.cutoff}，accessed 记录本次查阅日期 ${task.accessed}。只填写可断言的预期结果，不杜撰实测数据。按源稿核对行号。省略 excerpts，控制器会先格式化并对齐行号，再还原、验证和清理。
-${track === 'be' ? '写明谁发起操作、谁依赖结果、错误会影响什么。用同一组输入串起事件顺序、返回值和后续状态。Rust 1.96.0，edition 2024，纯标准库。提供可执行入口、真实断言和精确输出，代码符合 rustfmt 和 clippy，cargoToml 与 cargoLock 为两个完整文件原文。' : '选读者熟悉的交互，无需先懂 API 或行业规则。按前端细则保留真实操作，设计完整的视觉状态和可证伪的浏览器断言。采用题目契约中列出的前端方式，沙箱无外网。HTML、CSS、JavaScript 使用 Prettier，两个空格缩进，约 80 列。CSS 每条声明独占一行，规则之间空一行。JS 分支与循环使用大括号，按职责分段。cargoToml 和 cargoLock 均为空字符串。'}
+${track === 'be' ? '写明谁发起操作、谁依赖结果、错误会影响什么。用同一组输入串起事件顺序、返回值和后续状态。Rust 1.96.0，edition 2024，纯标准库。提供可执行入口、真实断言和精确输出，代码符合 rustfmt 和 clippy，cargoToml 与 cargoLock 为两个完整文件原文。' : '选读者熟悉的交互，无需先懂 API 或行业规则。按前端细则保留真实操作，设计完整的视觉状态和可证伪的浏览器断言。含 JS 时必须选择 React 或 Vue，声明 runtime 为 react 或 vue，由组件负责状态、渲染与事件。禁止原生 JS 搭界面和 HTML 内嵌脚本。纯 HTML/CSS 可不写 JS。按文件契约使用共享运行库，沙箱无外网。HTML、CSS、JavaScript 使用 Prettier，两个空格缩进，约 80 列。CSS 每条声明独占一行，规则之间空一行。JS 分支与循环使用大括号，按职责分段。cargoToml 和 cargoLock 均为空字符串。'}
 建议检索词
 ${task.queries.join('\n')}
 最近同方向内容，仅供避免重复
@@ -458,6 +458,12 @@ function retryReason(message) {
   if (/^Repeated topic/.test(message)) return '与示例或近期题目的标题、focus 或源码相同，请重新选题';
   if (/^Expected dated evidence/.test(message))
     return '须有带日期的项目动态，事件日不得晚于题目日期和查阅日中较早的一天，accessed 填本次查阅日，请重新检索';
+  if (
+    /fe: (JavaScript requires runtime|move inline JavaScript|missing framework entry call)|unsupported browser runtime/.test(
+      message,
+    )
+  )
+    return '含 JS 的前端题须声明 runtime 为 react 或 vue，使用对应的组件入口挂载并实现交互，禁止 HTML 内嵌脚本和原生 JS 搭界面';
   if (/^Source format:/.test(message)) return '源码无法格式化或定位，请检查各文件的语法、缩进和引用行号';
   if (/^CSS layout:/.test(message))
     return 'CSS 每条声明和右花括号都要独占一行，分行后同步校对中英文引用行号';

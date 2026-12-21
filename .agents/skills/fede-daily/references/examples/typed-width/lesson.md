@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "fe",
-  "revision": 7,
+  "revision": 8,
   "types": [
     "最新技术",
     "底层原理"
@@ -10,7 +10,8 @@
   "tags": [
     "CSS",
     "Typed OM",
-    "Layout"
+    "Layout",
+    "React"
   ],
   "sources": [
     {
@@ -57,8 +58,9 @@
     "reason": ""
   },
   "mode": "browser",
+  "runtime": "react",
   "entry": "index.html",
-  "environment": "Chrome 159",
+  "environment": "Chrome 159 · React 18.3.1",
   "checks": [
     {
       "selector": "#result",
@@ -84,26 +86,22 @@
   "output": "",
   "excerpts": {
     "demo.css:23-38": "403c005e47d31c74",
-    "demo.js:5-16": "eede44765b5d7e3d"
+    "demo.js:3-27": "9068f73170e9f567"
   }
 }
 ---
 @@ zh solution
 ### 代码
-{{code:demo.js:5-16}}
+{{code:demo.js:3-27}}
 {{code:demo.css:23-38}}
 
 @@ en solution
 ### Code
-{{code:demo.js:5-16}}
+{{code:demo.js:3-27}}
 {{code:demo.css:23-38}}
 
 @@ file index.html html
-<div id="track">
-  <div id="meter"></div>
-</div>
-<output id="result" aria-live="polite"></output>
-<button id="resize">Resize · 改变父宽度</button>
+<div id="app"></div>
 
 @@ file demo.css css
 body {
@@ -146,26 +144,51 @@ output {
 }
 
 @@ file demo.js javascript
-const track = document.querySelector('#track');
-const meter = document.querySelector('#meter');
-const result = document.querySelector('#result');
+const h = React.createElement;
 
-function measure() {
+function measure(meter) {
   // [zh] 在这里，Typed OM 保留百分比，布局宽度已解析为像素。
-  // [en] Typed OM keeps %. Layout resolves it to pixels.
+  // [en] Typed OM preserves the percentage. Layout resolves it to pixels.
   const width = meter.computedStyleMap().get('width');
   const layout = getComputedStyle(meter).width;
 
   // [zh] 只有边界矩形计入 scaleX。
   // [en] Only the bounding rectangle includes scaleX.
   const rect = meter.getBoundingClientRect().width;
-
-  result.value = [width, layout, rect + 'px'].join(' / ');
+  return [width, layout, rect + 'px'].join(' / ');
 }
 
-document.querySelector('#resize').onclick = () => {
-  track.classList.toggle('narrow');
-};
+function WidthMeter() {
+  const meter = React.useRef(null);
+  const [narrow, setNarrow] = React.useState(false);
+  const [result, setResult] = React.useState('');
 
-const observer = new ResizeObserver(measure);
-observer.observe(track);
+  React.useEffect(() => {
+    const element = meter.current;
+    // [zh] 等布局完成再读尺寸，避免预览刚挂载时读到零宽度。
+    // [en] Wait for layout to avoid reading a zero width as the preview mounts.
+    const observer = new ResizeObserver(() => setResult(measure(element)));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  return h(
+    'main',
+    null,
+    h(
+      'div',
+      { id: 'track', className: narrow ? 'narrow' : '' },
+      h('div', { id: 'meter', ref: meter }),
+    ),
+    h('output', { id: 'result', 'aria-live': 'polite' }, result),
+    h(
+      'button',
+      { id: 'resize', onClick: () => setNarrow((value) => !value) },
+      document.documentElement.lang === 'zh'
+        ? '切换父容器宽度'
+        : 'Resize parent',
+    ),
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('app')).render(h(WidthMeter));

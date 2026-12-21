@@ -2,14 +2,14 @@
 {
   "date": "2026-12-17",
   "track": "fe",
-  "revision": 7,
+  "revision": 8,
   "types": [
     "底层原理",
     "工程实现"
   ],
   "tags": [
-    "JavaScript",
-    "ReadableStream"
+    "ReadableStream",
+    "Vue"
   ],
   "sources": [
     {
@@ -42,8 +42,9 @@
     "reason": ""
   },
   "mode": "browser",
+  "runtime": "vue",
   "entry": "index.html",
-  "environment": "Chrome 159",
+  "environment": "Chrome 159 · Vue 3.5.47",
   "checks": [
     {
       "selector": "#normal",
@@ -72,22 +73,20 @@
   ],
   "output": "",
   "excerpts": {
-    "demo.js:19-32": "13e94b10e28dc2f4"
+    "demo.js:16-39": "8e179c6d53a9ef3a"
   }
 }
 ---
 @@ zh solution
 ### 代码
-{{code:demo.js:19-32}}
+{{code:demo.js:16-39}}
 
 @@ en solution
 ### Code
-{{code:demo.js:19-32}}
+{{code:demo.js:16-39}}
 
 @@ file index.html html
-<button id="normal">Default · 默认</button>
-<button id="keep">Preserve · 保留</button>
-<output id="result" aria-live="polite"></output>
+<div id="app"></div>
 
 @@ file demo.css css
 body {
@@ -105,6 +104,10 @@ button {
   cursor: pointer;
 }
 
+button + button {
+  margin-left: 0.4rem;
+}
+
 output {
   display: block;
   margin: 0.8rem 0;
@@ -115,13 +118,11 @@ output {
 }
 
 @@ file demo.js javascript
-const result = document.querySelector('#result');
-let revision = 0;
+const { h, ref } = Vue;
+const zh = document.documentElement.lang === 'zh';
 
 async function readHead(preventCancel) {
-  const current = ++revision;
   let cancelled = 0;
-
   const stream = new ReadableStream({
     start(controller) {
       controller.enqueue('A');
@@ -134,7 +135,7 @@ async function readHead(preventCancel) {
 
   let head;
   // [zh] 提前退出默认取消流。开启 preventCancel 才能保留队列。
-  // [en] Set preventCancel to keep queued chunks on break.
+  // [en] Breaking out cancels the stream unless preventCancel is set.
   for await (const chunk of stream.values({ preventCancel })) {
     head = chunk;
     break;
@@ -142,25 +143,48 @@ async function readHead(preventCancel) {
 
   const locked = stream.locked;
   const reader = stream.getReader();
-
   try {
     // [zh] 两组都已解锁，实际读取才能确认 B 是否还在。
     // [en] Both runs release the lock. Only a read confirms B.
     const tail = await reader.read();
-
-    if (current === revision) {
-      result.value = [
-        'head=' + head,
-        'locked=' + locked,
-        'cancelled=' + cancelled,
-        'next=' + (tail.done ? 'done' : tail.value),
-      ].join(' / ');
-    }
+    return [
+      'head=' + head,
+      'locked=' + locked,
+      'cancelled=' + cancelled,
+      'next=' + (tail.done ? 'done' : tail.value),
+    ].join(' / ');
   } finally {
     reader.releaseLock();
     await stream.cancel();
   }
 }
 
-document.querySelector('#normal').onclick = () => readHead(false);
-document.querySelector('#keep').onclick = () => readHead(true);
+Vue.createApp({
+  setup() {
+    const result = ref('');
+    let revision = 0;
+
+    async function run(preventCancel) {
+      const current = ++revision;
+      const text = await readHead(preventCancel);
+      if (current === revision) {
+        result.value = text;
+      }
+    }
+
+    return () =>
+      h('main', [
+        h(
+          'button',
+          { id: 'normal', onClick: () => run(false) },
+          zh ? '默认' : 'Default',
+        ),
+        h(
+          'button',
+          { id: 'keep', onClick: () => run(true) },
+          zh ? '保留' : 'Preserve',
+        ),
+        h('output', { id: 'result', 'aria-live': 'polite' }, result.value),
+      ]);
+  },
+}).mount('#app');

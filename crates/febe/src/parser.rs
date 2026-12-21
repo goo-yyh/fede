@@ -177,6 +177,44 @@ fn sections(body: &str, meta: Meta) -> Result<Lesson> {
     Ok(lesson)
 }
 
+fn check_frontend(lesson: &Lesson) -> Result<()> {
+    // Published editions before the switch keep their original DOM programs.
+    if lesson.meta.date.as_str() < "2026-12-21" {
+        return Ok(());
+    }
+    static INLINE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+            r#"(?i)<script\b|<[a-z][^>]*\s(?:on[a-z]+\s*=|(?:href|src)\s*=\s*["']?\s*javascript:)"#,
+        )
+        .unwrap()
+    });
+    ensure!(
+        !lesson
+            .files
+            .iter()
+            .any(|f| f.language == "html" && INLINE.is_match(&f.content)),
+        "fe: move inline JavaScript to a React or Vue component"
+    );
+    let scripts = || lesson.files.iter().filter(|f| f.language == "javascript");
+    if scripts().next().is_none() {
+        return Ok(());
+    }
+    let (create, mount) = match lesson.meta.runtime.as_deref() {
+        Some("react") => ("createRoot", "render"),
+        Some("vue") => ("createApp", "mount"),
+        _ => bail!("fe: JavaScript requires runtime react or vue"),
+    };
+    // Check the entry point across files. Component ownership is reviewed with the preview.
+    for method in [create, mount] {
+        let call = Regex::new(&format!(r"\b{method}\s*\("))?;
+        ensure!(
+            scripts().any(|f| call.is_match(&f.content)),
+            "fe: missing framework entry call {method}()"
+        );
+    }
+    Ok(())
+}
+
 fn dependencies(root: &Path, lesson: &mut Lesson) -> Result<()> {
     let base = root.join("deps");
     ensure!(
@@ -318,6 +356,8 @@ pub fn load(path: &Path, opts: &Options) -> Result<Lesson> {
     let mut lesson = sections(body, meta)?;
     if lesson.meta.track == "be" {
         dependencies(root, &mut lesson)?;
+    } else {
+        check_frontend(&lesson)?;
     }
     let expected = excerpts(&lesson)?;
     if opts.seal {

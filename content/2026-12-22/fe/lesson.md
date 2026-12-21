@@ -2,7 +2,7 @@
 {
   "date": "2026-12-22",
   "track": "fe",
-  "revision": 1,
+  "revision": 2,
   "types": [
     "工程实现"
   ],
@@ -10,7 +10,8 @@
     "SVG",
     "Viewport",
     "Zoom",
-    "Keyboard navigation"
+    "Keyboard navigation",
+    "React"
   ],
   "sources": [
     {
@@ -43,8 +44,9 @@
     "reason": ""
   },
   "mode": "browser",
+  "runtime": "react",
   "entry": "index.html",
-  "environment": "Chrome 159.0.8154.110 · macOS arm64",
+  "environment": "Chrome 159.0.8154.108 · macOS arm64 · React 18.3.1",
   "checks": [
     {
       "selector": "output",
@@ -253,69 +255,52 @@
   ],
   "output": "",
   "excerpts": {
-    "map.js:1-70": "340c662cd17b3e5b",
-    "viewport.js:1-24": "2289b53a643adea4"
+    "map.js:1-102": "70d0101d84f5addf",
+    "viewport.js:1-40": "d0ad651b7ab9f97f"
   }
 }
 ---
 
 @@ zh solution
 ### 代码
-{{code:viewport.js:1-24}}
-{{code:map.js:1-70}}
+{{code:viewport.js:1-40}}
+{{code:map.js:1-102}}
 
 @@ en solution
 ### Code
-{{code:viewport.js:1-24}}
-{{code:map.js:1-70}}
+{{code:viewport.js:1-40}}
+{{code:map.js:1-102}}
 
 @@ file index.html html
-<main>
-  <header>
-    <div>
-      <small>FIELD ATLAS　/　07</small>
-      <h1></h1>
-    </div>
-    <output></output>
-  </header>
-  <div id="map">
-    <svg viewBox="0 0 600 400" aria-hidden="true" preserveAspectRatio="none">
-      <defs>
-        <pattern
-          id="water"
-          width="44"
-          height="36"
-          patternUnits="userSpaceOnUse"
-        >
-          <path
-            d="M4 10q4 4 8 0t8 0m9 17h7"
-            stroke="#69aeb4"
-            stroke-width="1.2"
-            fill="none"
-          />
-        </pattern>
-        <pattern
-          id="grove"
-          width="22"
-          height="24"
-          patternUnits="userSpaceOnUse"
-        >
-          <path
-            d="M3 12l4-8 4 8M13 22l3-6 3 6"
-            stroke="#69996e"
-            stroke-width="2"
-            fill="none"
-          />
-        </pattern>
-        <path
-          id="coast"
-          d="M-10 260 Q35 254 52 286 T120 275 Q139 248 207 277 Q235 292 221 315 T270 350 Q332 315 287 264 Q250 212 312 215 Q365 211 348 164 Q333 103 399 129 Q480 160 464 92 Q440 20 524 36 T622 -7 V-20 H-10 Z"
-        />
-        <g id="hut" stroke="#854435" stroke-width="1.6">
-          <rect width="20" height="13" fill="#eb8250" />
-          <path d="M0 6h20" />
-        </g>
-      </defs>
+<div id="app"></div>
+<svg width="0" height="0" aria-hidden="true">
+  <defs>
+    <pattern id="water" width="44" height="36" patternUnits="userSpaceOnUse">
+      <path
+        d="M4 10q4 4 8 0t8 0m9 17h7"
+        stroke="#69aeb4"
+        stroke-width="1.2"
+        fill="none"
+      />
+    </pattern>
+    <pattern id="grove" width="22" height="24" patternUnits="userSpaceOnUse">
+      <path
+        d="M3 12l4-8 4 8M13 22l3-6 3 6"
+        stroke="#69996e"
+        stroke-width="2"
+        fill="none"
+      />
+    </pattern>
+    <path
+      id="coast"
+      d="M-10 260 Q35 254 52 286 T120 275 Q139 248 207 277 Q235 292 221 315 T270 350 Q332 315 287 264 Q250 212 312 215 Q365 211 348 164 Q333 103 399 129 Q480 160 464 92 Q440 20 524 36 T622 -7 V-20 H-10 Z"
+    />
+    <g id="hut" stroke="#854435" stroke-width="1.6">
+      <rect width="20" height="13" fill="#eb8250" />
+      <path d="M0 6h20" />
+    </g>
+
+    <g id="route">
       <rect width="600" height="400" fill="url(#water)" />
       <use href="#coast" fill="#f7edcb" stroke="#c7ece1" stroke-width="19" />
       <use href="#coast" fill="none" stroke="#987b54" stroke-width="2" />
@@ -367,17 +352,13 @@
         </text>
         <path d="M0 -18L11 15 0 8 -11 15Z" />
       </g>
-    </svg>
-  </div>
-  <ol></ol>
-  <footer>
-    <p></p>
-    <button id="back"></button><button id="reset"></button>
-  </footer>
-</main>
+    </g>
+  </defs>
+</svg>
 
 @@ file viewport.js javascript
 const full = { x: 0, y: 0, w: 600, h: 400 };
+
 function project(view, point) {
   return { u: (point.x - view.x) / view.w, v: (point.y - view.y) / view.h };
 }
@@ -394,85 +375,132 @@ function zoom(view, { u, v }) {
   return { x: x - u * w, y: y - v * h, w, h };
 }
 
-function relativePoint(map, event) {
-  const bounds = map.getBoundingClientRect();
+function useViewport() {
+  const [views, setViews] = React.useState([full]);
+  const limit = views.length === 3;
+
+  function zoomAt(anchor) {
+    if (limit) {
+      return;
+    }
+    // [zh] 从栈顶算出新视窗，保留旧对象供「上一步」精确还原。
+    // [en] Derive the next view from the top of the stack. Keep the previous object intact for Back.
+    setViews([...views, zoom(views.at(-1), anchor)]);
+  }
+
   return {
-    u: (event.clientX - bounds.left) / bounds.width,
-    v: (event.clientY - bounds.top) / bounds.height,
+    view: views.at(-1),
+    limit,
+    zoomAt,
+    canGoBack: views.length > 1,
+    back: () => setViews(views.slice(0, -1)),
+    reset: () => setViews([full]),
   };
 }
 
 @@ file map.js javascript
-const $ = (query) => document.querySelector(query);
+const h = React.createElement;
 const t = (zh, en) => (document.documentElement.lang === 'zh' ? zh : en);
-const map = $('#map');
-const stack = [full];
 const sites = [
   { id: 'A', name: t('西港', 'West Port'), x: 120, y: 288 },
   { id: 'B', name: t('栈桥', 'Pier'), x: 336, y: 200 },
   { id: 'C', name: t('灯塔', 'Lighthouse'), x: 444, y: 120 },
 ];
-$('h1').textContent = t('松湾航线', 'Pine Bay');
-$('#back').textContent = t('上一步', 'Back');
-$('#reset').textContent = t('全图', 'Full map');
 
-for (const site of sites) {
-  const pin = document.createElement('button');
-  pin.id = site.id;
-  pin.textContent = site.id;
-  pin.setAttribute('aria-label', site.id + ' · ' + site.name);
-  map.append(pin);
-  site.pin = pin;
-  const item = document.createElement('li');
-  const letter = document.createElement('b');
-  letter.textContent = site.id;
-  item.append(letter, site.name);
-  $('ol').append(item);
+function RouteMap({ view, limit, zoomAt }) {
+  function zoomOnMap(event) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    zoomAt({
+      u: (event.clientX - bounds.left) / bounds.width,
+      v: (event.clientY - bounds.top) / bounds.height,
+    });
+  }
+
+  function renderPin(site) {
+    // [zh] 图钉和海岸线共用一个视窗。移出画面的图钉也退出键盘导航。
+    // [en] Project pins and coast through the same view. Keep offscreen pins out of keyboard navigation.
+    const { u, v } = project(view, site);
+    if (u < 0 || u > 1 || v < 0 || v > 1) {
+      return null;
+    }
+    return h(
+      'button',
+      {
+        key: site.id,
+        id: site.id,
+        'aria-label': site.id + ' · ' + site.name,
+        'aria-disabled': limit,
+        style: { left: 100 * u + '%', top: 100 * v + '%' },
+        // [zh] 键盘激活和点中图钉边缘时，都固定图钉中心。
+        // [en] Use the pin center for both keyboard activation and clicks on its rim.
+        onClick: () => zoomAt({ u, v }),
+      },
+      site.id,
+    );
+  }
+
+  return h(
+    'div',
+    { id: 'map', className: limit ? 'limit' : '' },
+    h(
+      'svg',
+      {
+        viewBox: [view.x, view.y, view.w, view.h].join(' '),
+        preserveAspectRatio: 'none',
+        'aria-hidden': true,
+        onClick: zoomOnMap,
+      },
+      h('use', { href: '#route' }),
+    ),
+    sites.map(renderPin),
+  );
 }
 
-function render() {
-  const view = stack.at(-1);
-  $('svg').setAttribute('viewBox', [view.x, view.y, view.w, view.h].join(' '));
-  $('output').textContent = full.w / view.w + '×';
-  const limit = stack.length === 3;
-  map.classList.toggle('limit', limit);
-  $('p').textContent = limit
+function Atlas() {
+  const { view, limit, zoomAt, canGoBack, back, reset } = useViewport();
+  const hint = limit
     ? t('已放到最大', 'Maximum zoom')
     : t('点地图或地标放大', 'Tap map or pin to zoom');
-  for (const { pin, x, y } of sites) {
-    // [zh] 图钉和海岸线用同一个视窗。离开画面的图钉也退出键盘导航。
-    // [en] Project pins and coast through the same view. Remove offscreen pins from keyboard navigation too.
-    const { u, v } = project(view, { x, y });
-    pin.hidden = u < 0 || u > 1 || v < 0 || v > 1;
-    pin.style.left = 100 * u + '%';
-    pin.style.top = 100 * v + '%';
-    pin.setAttribute('aria-disabled', String(limit));
-  }
-  $('#back').disabled = $('#reset').disabled = stack.length === 1;
+
+  return h(
+    'main',
+    null,
+    h(
+      'header',
+      null,
+      h(
+        'div',
+        null,
+        h('small', null, 'FIELD ATLAS　/　07'),
+        h('h1', null, t('松湾航线', 'Pine Bay')),
+      ),
+      h('output', null, full.w / view.w + '×'),
+    ),
+    h(RouteMap, { view, limit, zoomAt }),
+    h(
+      'ol',
+      null,
+      sites.map(({ id, name }) => h('li', { key: id }, h('b', null, id), name)),
+    ),
+    h(
+      'footer',
+      null,
+      h('p', null, hint),
+      h(
+        'button',
+        { id: 'back', onClick: back, disabled: !canGoBack },
+        t('上一步', 'Back'),
+      ),
+      h(
+        'button',
+        { id: 'reset', onClick: reset, disabled: !canGoBack },
+        t('全图', 'Full map'),
+      ),
+    ),
+  );
 }
 
-map.onclick = (event) => {
-  if (stack.length === 3) {
-    return;
-  }
-  const site = sites.find(({ pin }) => pin === event.target);
-  // [zh] 键盘没有点击坐标。点到图钉的边缘时，也固定图钉中心。
-  // [en] Keyboard activation has no pointer coordinates. Even a rim click anchors the pin center.
-  const view = stack.at(-1);
-  const anchor = site ? project(view, site) : relativePoint(map, event);
-  stack.push(zoom(view, anchor));
-  render();
-};
-
-$('#back').onclick = () => {
-  stack.pop();
-  render();
-};
-$('#reset').onclick = () => {
-  stack.length = 1;
-  render();
-};
-render();
+ReactDOM.createRoot(document.getElementById('app')).render(h(Atlas));
 
 @@ file atlas.css css
 body {
@@ -481,11 +509,13 @@ body {
   color: #153944;
   font: 15px system-ui;
 }
+
 main {
   max-width: 720px;
   margin: auto;
   padding: 16px;
 }
+
 header,
 footer,
 ol,
@@ -494,27 +524,33 @@ li {
   align-items: center;
   gap: 8px;
 }
+
 header,
 ol {
   justify-content: space-between;
 }
+
 header {
   margin-bottom: 12px;
 }
+
 small {
   font: 700 11px monospace;
   letter-spacing: 1.6px;
   color: #7c4a2e;
 }
+
 h1 {
   margin: 2px 0 0;
   font:
     bold 30px Georgia,
     serif;
 }
+
 output {
   font: bold 23px monospace;
 }
+
 #map {
   position: relative;
   overflow: clip;
@@ -523,11 +559,16 @@ output {
   box-shadow: 0 0 0 1px #507e7c;
   touch-action: manipulation;
 }
+
 svg {
   display: block;
+}
+
+#map svg {
   width: 100%;
   aspect-ratio: 3/2;
 }
+
 button {
   background: #163e49;
   color: white;
@@ -537,10 +578,12 @@ button {
   border-radius: 7px;
   padding: 0 14px;
 }
+
 button:focus-visible {
   outline: 3px solid #6118b5;
   outline-offset: 3px;
 }
+
 #map button {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -554,6 +597,7 @@ button:focus-visible {
     serif;
   filter: drop-shadow(0 2px 2px #20455166);
 }
+
 #map button:after {
   content: '';
   position: absolute;
@@ -561,13 +605,16 @@ button:focus-visible {
   border: 2px solid white;
   border-radius: 50%;
 }
+
 #map:not(.limit) button:is(:hover, :focus-visible) {
   background-color: #b63f1c;
 }
+
 #map.limit,
 #map.limit button {
   cursor: default;
 }
+
 ol {
   list-style: none;
   padding: 0;
@@ -575,6 +622,7 @@ ol {
   font-size: 14px;
   font-weight: 600;
 }
+
 b {
   font:
     bold 14px Georgia,
@@ -586,30 +634,37 @@ b {
   text-align: center;
   color: white;
 }
+
 footer {
   border-top: 1px solid #ccd0bd;
   padding-top: 12px;
 }
+
 p {
   flex: 1;
   margin: 0;
   font-size: 14px;
 }
+
 button:disabled {
   background: #dfdfd4;
   color: #63675a;
   cursor: default;
 }
+
 @media (max-width: 400px) {
   main {
     padding: 12px;
   }
+
   li {
     gap: 4px;
   }
+
   ol {
     font-size: 13px;
   }
+
   footer button {
     padding: 0 11px;
   }

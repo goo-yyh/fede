@@ -215,8 +215,45 @@ test('real browser success, failed check and timeout clean every file', async (t
   verifyClean();
 });
 
+test('frontend JavaScript needs a matching framework from December 21, with CSS and archives intact', (t) => {
+  const { header, lesson, write, command, verifyClean } = fixture(t);
+  header.date = '2026-12-20';
+  write();
+  command('seal');
+  command('export', '--strict');
+
+  header.date = '2026-12-21';
+  write();
+  assert.throws(() => command('seal'), /JavaScript requires runtime react or vue/);
+  header.runtime = 'dom';
+  write();
+  assert.throws(() => command('export', '--strict'), /JavaScript requires runtime react or vue/);
+  for (const runtime of ['react', 'vue']) {
+    header.runtime = runtime;
+    write();
+    assert.throws(() => command('seal'), /missing framework entry call/);
+  }
+
+  delete header.runtime;
+  header.checks = [{ selector: 'output', text: '42' }];
+  const css = lesson
+    .replaceAll('app.js', 'style.css')
+    .replace('style.css javascript', 'style.css css')
+    .replace(/^document\..+$/m, 'output { color: purple; }')
+    .replace('<button>Run</button><output></output>', '<output>42</output>');
+  for (const html of ['<script>run()</script>', '<button onClick="run()">Run</button>']) {
+    write(css.replace('<output>', html + '<output>'));
+    assert.throws(() => command('seal'), /move inline JavaScript/);
+  }
+  write(css);
+  command('seal');
+  assert.match(command('verify', '--strict'), /cleaned/);
+  verifyClean();
+});
+
 test('shared browser libraries execute the final multi-file answer, even for documented FE', (t) => {
   const { header, write, command, verifyClean } = fixture(t);
+  header.date = '2026-12-22';
   const programs = {
     react:
       "ReactDOM.createRoot(document.getElementById('app')).render(React.createElement('output', null, 42))",
