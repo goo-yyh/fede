@@ -230,6 +230,8 @@ test('offline editor checks track references, editorial rules, search, repair an
   };
   const lesson = addExample(addExample(legacy, 'zh', zh), 'en', en);
   const rules = readFileSync('.agents/skills/fede-daily/SKILL.md', 'utf8');
+  const frontend = readFileSync('.agents/skills/fede-daily/references/frontend.md', 'utf8').trim();
+  assert.ok(frontend.includes('## 按读者操作验收'));
   const agents = readFileSync('AGENTS.md', 'utf8').replaceAll('\r\n', '\n');
   const heading = '## 每日选题与出题标准';
   const start = agents.indexOf(heading);
@@ -270,6 +272,7 @@ if (!allowed.every(value=>args.includes(value)) || process.env.FEDE_DUMMY_SECRET
  args[args.indexOf('--sandbox')+1]!=='read-only' ||
  !['shell_tool','unified_exec'].every(tool=>args[args.indexOf(tool)-1]==='--disable') ||
  !prompt.includes(${JSON.stringify(standards)}) ||
+ prompt.includes(${JSON.stringify(frontend)}) !== ${track === 'fe'} ||
  prompt.includes('## 内容与生产') || prompt.includes('## 页面与验收') || prompt.includes('## 发布与线上核验') ||
  !prompt.includes(${JSON.stringify(references[track])}) ||
  prompt.includes(${JSON.stringify(references[track === 'fe' ? 'be' : 'fe'])}) ||

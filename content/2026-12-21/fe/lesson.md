@@ -2,594 +2,725 @@
 {
   "date": "2026-12-21",
   "track": "fe",
-  "revision": 1,
+  "revision": 2,
   "types": [
-    "工程实现"
+    "工程实现",
+    "工程难题"
   ],
   "tags": [
-    "JavaScript",
-    "Data grid",
-    "Undo",
-    "Batch editing"
+    "CSS gradients",
+    "Pointer Events",
+    "Keyboard navigation"
   ],
   "sources": [
     {
-      "title": "Aster Web PR #41 · Paste, fill, clear and undo in the grid",
-      "url": "https://github.com/AsterLabsHQ/aster-web/pull/41",
-      "date": "2026-12-19",
-      "accessed": "2026-12-20",
-      "status": "Merged. Batch edits report skipped cells and their reasons, with undo and redo owned by the caller. This exercise uses six editable source fields in place of the clipboard. The stock counts, single lock, numeric limits and history rules are local choices."
+      "title": "ameui #355 · Preserve dragged gradient stop identity when stop positions collide",
+      "url": "https://github.com/AI-SLOP-BOX/ameui/pull/355",
+      "date": "2026-12-17",
+      "accessed": "2026-12-21",
+      "status": "Merged. The Rust widget tracks the original stop across a sort instead of looking it up by position. This independent browser example uses stable DOM handles and a sorted copy for CSS. The album, colors, controls and positions are local choices."
+    },
+    {
+      "title": "MDN · Element.setPointerCapture()",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Element/setPointerCapture",
+      "date": "living",
+      "accessed": "2026-12-21",
+      "status": "The capturing element receives subsequent events for that pointer until capture is released."
+    },
+    {
+      "title": "MDN · linear-gradient()",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/gradient/linear-gradient",
+      "date": "living",
+      "accessed": "2026-12-21",
+      "status": "Two different colors at the same position form a hard transition."
+    },
+    {
+      "title": "MDN · ARIA slider role",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/slider_role",
+      "date": "living",
+      "accessed": "2026-12-21",
+      "status": "Slider value and keyboard controls. This example uses two separately focusable sliders."
     }
   ],
   "zh": {
-    "title": "整块粘贴备货数量，跳过锁定格也不串列",
-    "summary": "店员把两行备货数量贴进表格，遇到锁定格时，后面的数字容易错位。请让店员看清哪些格子没改成，并能一次撤销整批改动。\n备货表两行分别是 1、2、3 和 4、5、6，数量限填 0 到 99 的整数，B1 已锁定。保留「待粘贴的数量」里的两行 7、8、9 和 0、x、6，点「粘贴」。\n\n两行变成 7、2、9 和 0、5、6。只有 A1、C1、A2 高亮，提示 B1 已锁定、B2 无效。\n点一次「撤销」，两行恢复原值。点「重做」，这 3 处改动一起回来。\n再点一次「粘贴」，显示已更新 0 格。此时点一次「撤销」就能回到最初的两行。",
-    "focus": "保留源单元格与目标坐标的对应关系，只把通过校验且数值有变化的单元格合并为一次可逆编辑。空操作不占用撤销步骤。",
-    "result": "粘贴只改变 A1、C1 和 A2。重复粘贴更新 0 格，撤销一次恢复全部 3 格。",
+    "title": "两枚渐变色标重合后，别拖走另一枚",
+    "summary": "给《Solstice》唱片封面调色时，两枚色标一旦重合，继续拖动就可能带走另一种颜色。请让抓住的色标始终跟手，封面也跟着变色。\n色带上方的「紫罗兰」在 40%，下方的「珊瑚橙」在 60%。按住橙色色标向左拖，在 40% 处稍停，别松手，继续拖到 30% 再松开。\n\n两枚色标在 40% 处上下对齐，封面上的紫色和橙色之间出现一条清晰的水平分界线。\n继续向左拖时，只有珊瑚橙跟着走。到 30% 时，封面上橙色在紫色上方，紫罗兰仍在 40%。\n松手后直接按一次右方向键，珊瑚橙移到 31%。点「重置」，两枚色标和封面恢复原样。",
+    "focus": "拖动渐变色标越过同位点时，保留原手柄的指针捕获和键盘焦点，仅对传给 CSS 的色标副本排序。同位时两枚手柄仍可分别命中。",
+    "result": "两枚色标在 40% 处形成分界线。珊瑚橙越过紫罗兰到达 30%，右方向键只把珊瑚橙移到 31%。",
     "reason": ""
   },
   "en": {
-    "title": "Paste stock counts without shifting cells past a lock",
-    "summary": "A shop assistant pastes two rows of stock counts. Skipping a locked cell can shift the remaining values into the wrong columns. Show which entries were rejected and let the assistant undo the batch in one step.\nThe rows start at 1, 2, 3 and 4, 5, 6. B1 is locked and counts must be integers from 0 to 99. Leave the two rows under “Quantities to paste” at 7, 8, 9 and 0, x, 6 and click “Paste”.\n\nThe rows read 7, 2, 9 and 0, 5, 6. Only A1, C1 and A2 are highlighted. The message identifies B1 as locked and B2 as invalid.\nClick “Undo” once to restore both original rows. Click “Redo” to bring back all 3 changes together.\nClick “Paste” again. The update count is 0. One click on “Undo” now restores both original rows.",
-    "focus": "Keep each source address aligned with its target. Group only valid changes into one reversible edit and leave empty edits out of history.",
-    "result": "Only A1, C1 and A2 change. Pasting again updates 0 cells and one undo restores all 3.",
+    "title": "Keep dragging the same gradient stop when two stops meet",
+    "summary": "While editing the Solstice record sleeve, you can accidentally pick up the other color when two stops meet. Keep the original stop under your pointer and update the cover as you drag.\nViolet starts above the strip at 40% and Coral below it at 60%. Drag Coral left, pause at 40% without releasing, then continue to 30% and release.\n\nAt 40% the handles line up vertically. A sharp horizontal edge separates violet and coral on the cover.\nOnly Coral moves as you keep dragging left. At 30%, coral appears above violet on the cover. Violet stays at 40%.\nWithout clicking again, press the right arrow once. Coral moves to 31%. Click Reset to restore both stops and the original cover.",
+    "focus": "Keep pointer capture and keyboard focus on the original gradient handle. Sort only a copy for CSS and keep both handles independently reachable when their positions coincide.",
+    "result": "The stops form a hard edge at 40%. Coral crosses Violet to reach 30%, and the right arrow moves only Coral to 31%.",
     "reason": ""
   },
   "mode": "browser",
   "entry": "index.html",
-  "environment": "Chrome 159.0.8154.110 · macOS arm64",
+  "environment": "Chrome 159.0.8154.108 · macOS arm64",
   "checks": [
     {
-      "selector": "#A1",
-      "text": "1"
+      "selector": "#rail [role=slider]:visible",
+      "count": 2
     },
     {
-      "selector": "#B1",
-      "text": "2"
-    },
-    {
-      "selector": "#C1",
-      "text": "3"
-    },
-    {
-      "selector": "#A2",
-      "text": "4"
-    },
-    {
-      "selector": "#B2",
-      "text": "5"
-    },
-    {
-      "selector": "#C2",
-      "text": "6"
-    },
-    {
-      "selector": "tbody .changed:visible",
-      "count": 0
-    },
-    {
-      "selector": "#B1.locked",
+      "selector": "#violet[aria-valuenow=\"40\"][style*=\"left: 40%\"]:visible",
       "count": 1
     },
     {
-      "selector": "#undo:disabled",
+      "selector": "#coral[aria-valuenow=\"60\"][style*=\"left: 60%\"]:visible",
       "count": 1
     },
     {
-      "selector": "#redo:disabled",
+      "selector": "main[style*=\"#8864ff 40%, #ff7043 60%\"] .sleeve:visible",
       "count": 1
     },
     {
-      "selector": "#paste",
+      "selector": ".row:last-child .less",
       "click": true
     },
     {
-      "selector": "#A1",
-      "text": "7"
-    },
-    {
-      "selector": "#B1",
-      "text": "2"
-    },
-    {
-      "selector": "#C1",
-      "text": "9"
-    },
-    {
-      "selector": "#A2",
-      "text": "0"
-    },
-    {
-      "selector": "#B2",
-      "text": "5"
-    },
-    {
-      "selector": "#C2",
-      "text": "6"
-    },
-    {
-      "selector": "tbody .changed:visible",
-      "count": 3
-    },
-    {
-      "selector": "#A1.changed,#C1.changed,#A2.changed",
-      "count": 3
-    },
-    {
-      "selector": "output",
-      "text": "B1"
-    },
-    {
-      "selector": "output",
-      "text": "B2"
-    },
-    {
-      "selector": "output",
-      "text": "3"
-    },
-    {
-      "selector": "#undo",
+      "selector": ".row:last-child .less",
       "click": true
     },
     {
-      "selector": "#A1",
-      "text": "1"
-    },
-    {
-      "selector": "#B1",
-      "text": "2"
-    },
-    {
-      "selector": "#C1",
-      "text": "3"
-    },
-    {
-      "selector": "#A2",
-      "text": "4"
-    },
-    {
-      "selector": "#B2",
-      "text": "5"
-    },
-    {
-      "selector": "#C2",
-      "text": "6"
-    },
-    {
-      "selector": "tbody .changed:visible",
-      "count": 3
-    },
-    {
-      "selector": "#A1.changed,#C1.changed,#A2.changed",
-      "count": 3
-    },
-    {
-      "selector": "#undo:disabled",
+      "selector": "#violet[aria-valuenow=\"40\"][style*=\"left: 40%\"]:visible",
       "count": 1
     },
     {
-      "selector": "#redo:enabled",
+      "selector": "#coral[aria-valuenow=\"40\"][style*=\"left: 40%\"]:visible",
       "count": 1
     },
     {
-      "selector": "#redo",
-      "click": true
-    },
-    {
-      "selector": "#A1",
-      "text": "7"
-    },
-    {
-      "selector": "#B1",
-      "text": "2"
-    },
-    {
-      "selector": "#C1",
-      "text": "9"
-    },
-    {
-      "selector": "#A2",
-      "text": "0"
-    },
-    {
-      "selector": "#B2",
-      "text": "5"
-    },
-    {
-      "selector": "#C2",
-      "text": "6"
-    },
-    {
-      "selector": "tbody .changed:visible",
-      "count": 3
-    },
-    {
-      "selector": "#A1.changed,#C1.changed,#A2.changed",
-      "count": 3
-    },
-    {
-      "selector": "#redo:disabled",
+      "selector": "main[style*=\"#8864ff 40%, #ff7043 40%\"] .sleeve:visible",
       "count": 1
     },
     {
-      "selector": "#paste",
+      "selector": ".row:last-child .less",
       "click": true
     },
     {
-      "selector": "#A1",
-      "text": "7"
+      "selector": "#violet[aria-valuenow=\"40\"][style*=\"left: 40%\"]:visible",
+      "count": 1
     },
     {
-      "selector": "#B1",
-      "text": "2"
+      "selector": "#coral[aria-valuenow=\"30\"][style*=\"left: 30%\"]:visible",
+      "count": 1
     },
     {
-      "selector": "#C1",
-      "text": "9"
+      "selector": "main[style*=\"#ff7043 30%, #8864ff 40%\"] .sleeve:visible",
+      "count": 1
     },
     {
-      "selector": "#A2",
-      "text": "0"
+      "selector": ".row:last-child output",
+      "text": "30%"
     },
     {
-      "selector": "#B2",
-      "text": "5"
-    },
-    {
-      "selector": "#C2",
-      "text": "6"
-    },
-    {
-      "selector": "tbody .changed:visible",
-      "count": 0
-    },
-    {
-      "selector": "output",
-      "text": "0"
-    },
-    {
-      "selector": "#undo",
+      "selector": ".row:first-child .less",
       "click": true
     },
     {
-      "selector": "#A1",
-      "text": "1"
+      "selector": "#violet[aria-valuenow=\"30\"][style*=\"left: 30%\"]:visible",
+      "count": 1
     },
     {
-      "selector": "#B1",
-      "text": "2"
+      "selector": "#coral[aria-valuenow=\"30\"][style*=\"left: 30%\"]:visible",
+      "count": 1
     },
     {
-      "selector": "#C1",
-      "text": "3"
+      "selector": "main[style*=\"#8864ff 30%, #ff7043 30%\"] .sleeve:visible",
+      "count": 1
     },
     {
-      "selector": "#A2",
-      "text": "4"
+      "selector": ".row:first-child .less",
+      "click": true
     },
     {
-      "selector": "#B2",
-      "text": "5"
+      "selector": "#violet[aria-valuenow=\"20\"][style*=\"left: 20%\"]:visible",
+      "count": 1
     },
     {
-      "selector": "#C2",
-      "text": "6"
+      "selector": "#coral[aria-valuenow=\"30\"][style*=\"left: 30%\"]:visible",
+      "count": 1
     },
     {
-      "selector": "tbody .changed:visible",
-      "count": 3
+      "selector": "main[style*=\"#8864ff 20%, #ff7043 30%\"] .sleeve:visible",
+      "count": 1
     },
     {
-      "selector": "#A1.changed,#C1.changed,#A2.changed",
-      "count": 3
+      "selector": "#reset",
+      "click": true
     },
     {
-      "selector": "#undo:disabled",
+      "selector": "#violet[aria-valuenow=\"40\"][style*=\"left: 40%\"]:visible",
+      "count": 1
+    },
+    {
+      "selector": "#coral[aria-valuenow=\"60\"][style*=\"left: 60%\"]:visible",
+      "count": 1
+    },
+    {
+      "selector": "main[style*=\"#8864ff 40%, #ff7043 60%\"] .sleeve:visible",
       "count": 1
     }
   ],
   "output": "",
   "excerpts": {
-    "history.js:12-54": "f4ffc2acfe7ea701",
-    "view.js:41-70": "74ea57afa99c6408"
+    "editor.css:80-108": "c48ab401190ade2a",
+    "editor.js:103-122": "e34c91b8d12f1192",
+    "editor.js:20-47": "74a669a4a6168dd0",
+    "editor.js:49-85": "609c2ae843c57d92"
   }
 }
 ---
 
 @@ zh solution
 ### 代码
-{{code:history.js:12-54}}
-{{code:view.js:41-70}}
+{{code:editor.js:49-85}}
+{{code:editor.js:20-47}}
+{{code:editor.css:80-108}}
+{{code:editor.js:103-122}}
 
 @@ en solution
 ### Code
-{{code:history.js:12-54}}
-{{code:view.js:41-70}}
+{{code:editor.js:49-85}}
+{{code:editor.js:20-47}}
+{{code:editor.css:80-108}}
+{{code:editor.js:103-122}}
 
 @@ file index.html html
 <main>
-  <h1></h1>
-  <table id="sheet">
-    <caption></caption>
-    <thead>
-      <tr>
-        <td></td>
-        <th>A</th>
-        <th>B</th>
-        <th>C</th>
-      </tr>
-    </thead>
-    <tbody></tbody>
-  </table>
-  <fieldset>
-    <legend></legend>
-    <div id="source"></div>
-  </fieldset>
-  <nav>
-    <button id="paste"></button>
-    <button id="undo"></button>
-    <button id="redo"></button>
-  </nav>
-  <output aria-live="polite"></output>
+  <figure>
+    <div class="album" aria-hidden="true">
+      <div class="disc"></div>
+      <div class="sleeve">
+        <b>Solstice</b>
+        <span>NOA &nbsp; / &nbsp; FIELD NOTES</span>
+        <div class="sun"></div>
+        <footer>
+          <span>ORBIT RECORDS</span>
+          <span>OR–024 &nbsp; 33⅓ RPM</span>
+        </footer>
+      </div>
+    </div>
+  </figure>
+  <section>
+    <header>
+      <h1></h1>
+      <button id="reset" type="button"></button>
+    </header>
+    <p id="hint"></p>
+    <div id="rail">
+      <div id="violet" role="slider" tabindex="0">
+        <span aria-hidden="true"></span>
+      </div>
+      <div id="coral" role="slider" tabindex="0">
+        <span aria-hidden="true"></span>
+      </div>
+    </div>
+    <div id="controls"></div>
+  </section>
 </main>
 
-@@ file history.js javascript
-function createSheet(initial, locked) {
-  const values = new Map(Object.entries(initial));
-  const past = [];
-  const future = [];
-
-  function apply(batch, field) {
-    for (const change of batch) {
-      values.set(change.cell, change[field]);
-    }
-  }
-
-  function paste(entries) {
-    const batch = [];
-    const skipped = [];
-    for (const [cell, raw] of entries) {
-      // [zh] 每个输入都带着原来的坐标。跳过锁定格时，右边的数仍落在原列。
-      // [en] Keep each input's address so skipping a locked cell cannot shift its neighbors.
-      if (locked.has(cell)) {
-        skipped.push([cell, 'locked']);
-        continue;
-      }
-      const text = raw.trim();
-      if (!/^\d{1,2}$/.test(text)) {
-        skipped.push([cell, 'invalid']);
-        continue;
-      }
-      const before = values.get(cell);
-      const after = Number(text);
-      if (before !== after) {
-        batch.push({ cell, before, after });
-      }
-    }
-    // [zh] 一次粘贴只记一笔。没有实际改动时，保留撤销后仍可重做的那一笔。
-    // [en] Record one batch per paste. An empty edit leaves the redo branch intact.
-    if (batch.length) {
-      apply(batch, 'after');
-      past.push(batch);
-      future.length = 0;
-    }
-    return { batch, skipped };
-  }
-
-  function replay(undo) {
-    const [from, to] = undo ? [past, future] : [future, past];
-    const batch = from.pop();
-    if (!batch) {
-      return [];
-    }
-    // [zh] 重做使用当时通过校验的值，即使待粘贴的内容已经改变。
-    // [en] Redo uses the validated values even if the source has since changed.
-    apply(batch, undo ? 'before' : 'after');
-    to.push(batch);
-    return batch;
-  }
-  return {
-    paste,
-    replay,
-    read: (cell) => values.get(cell),
-    canUndo: () => past.length > 0,
-    canRedo: () => future.length > 0,
-  };
-}
-
-@@ file view.js javascript
-const $ = (selector) => document.querySelector(selector);
+@@ file editor.js javascript
+const $ = (query) => document.querySelector(query);
 const t = (zh, en) => (document.documentElement.lang === 'zh' ? zh : en);
-const labels = {
-  h1: t('备货表', 'Stock plan'),
-  caption: t('数量 0–99 · B1 已锁定', 'Units 0–99 · B1 locked'),
-  legend: t('待粘贴的数量', 'Quantities to paste'),
-  '#paste': t('粘贴', 'Paste'),
-  '#undo': t('撤销', 'Undo'),
-  '#redo': t('重做', 'Redo'),
-};
-for (const [key, label] of Object.entries(labels)) {
-  $(key).textContent = label;
-}
+const rail = $('#rail');
+const stops = [
+  {
+    thumb: $('#violet'),
+    name: t('紫罗兰', 'Violet'),
+    color: '#8864ff',
+    start: 40,
+  },
+  {
+    thumb: $('#coral'),
+    name: t('珊瑚橙', 'Coral'),
+    color: '#ff7043',
+    start: 60,
+  },
+];
+let drag = null;
 
-const locked = new Set(['B1']);
-const sheet = createSheet({ A1: 1, B1: 2, C1: 3, A2: 4, B2: 5, C2: 6 }, locked);
-const inputs = new Map();
-const cells = new Map();
-const sample = ['7', '8', '9', '0', 'x', '6'];
-for (const row of [1, 2]) {
-  const tr = $('tbody').insertRow();
-  const heading = document.createElement('th');
-  heading.textContent = row;
-  tr.append(heading);
-  for (const col of 'ABC') {
-    const address = col + row;
-    const td = tr.insertCell();
-    td.id = address;
-    td.classList.toggle('locked', locked.has(address));
-    cells.set(address, td);
-    const label = document.createElement('label');
-    const input = document.createElement('input');
-    input.value = sample[inputs.size];
-    input.id = 'in' + address;
-    label.append(address, input);
-    $('#source').append(label);
-    inputs.set(address, input);
-  }
-}
-
-function render(action, batch, skipped = []) {
-  const changed = new Set(batch.map(({ cell }) => cell));
-  for (const [address, td] of cells) {
-    td.textContent = sheet.read(address);
-    td.classList.toggle('changed', changed.has(address));
-  }
-  $('#undo').disabled = !sheet.canUndo();
-  $('#redo').disabled = !sheet.canRedo();
-  const reasons = {
-    locked: t('已锁定', 'locked'),
-    invalid: t('无效', 'invalid'),
-  };
-  const messages = skipped.map(
-    ([cell, reason]) => cell + ' ' + reasons[reason],
+function paint() {
+  // [zh] 只给渐变的副本排序。同位时保留紫、橙的顺序，手柄和焦点留在原节点。
+  // [en] Sort a copy for paint only. Ties stay violet then coral, leaving the handles and focus in place.
+  const colors = stops
+    .toSorted((a, b) => a.at - b.at)
+    .map((stop) => stop.color + ' ' + stop.at + '%');
+  $('main').style.setProperty(
+    '--ramp',
+    ['#181647', ...colors, '#ffea9b'].join(', '),
   );
-  $('output').textContent = action
-    ? [action + ' ' + batch.length, ...messages].join(' · ')
-    : '';
+  for (const stop of stops) {
+    const { thumb, at, row } = stop;
+    thumb.style.left = at + '%';
+    thumb.querySelector('span').textContent = at + '%';
+    thumb.classList.toggle('near-end', at > 75);
+    thumb.setAttribute('aria-valuenow', at);
+    thumb.setAttribute('aria-valuetext', at + '%');
+    row.querySelector('output').value = at + '%';
+    row.querySelector('.less').disabled = at === 0;
+    row.querySelector('.more').disabled = at === 100;
+    row.classList.toggle('active', thumb.matches(':focus'));
+  }
 }
 
-$('#paste').onclick = () => {
-  const entries = Array.from(inputs, ([address, input]) => [
-    address,
-    input.value,
-  ]);
-  const { batch, skipped } = sheet.paste(entries);
-  render(t('已更新', 'Updated'), batch, skipped);
-};
-$('#undo').onclick = () => render(t('已撤销', 'Undone'), sheet.replay(true));
-$('#redo').onclick = () => render(t('已重做', 'Redone'), sheet.replay(false));
-render('', []);
+function move(stop, value) {
+  stop.at = Math.max(0, Math.min(100, Math.round(value)));
+  paint();
+}
 
-@@ file sheet.css css
+function bind(stop) {
+  const { thumb } = stop;
+  thumb.onpointerdown = (event) => {
+    if (drag || event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    thumb.focus({ preventScroll: true });
+    // [zh] 捕获的是这枚手柄上的指针，经过另一枚色标时也不再按位置查找对象。
+    // [en] Capture this pointer on its handle. Never look up the target by position as the stops cross.
+    thumb.setPointerCapture(event.pointerId);
+    drag = { id: event.pointerId, stop, origin: stop.at, x: event.clientX };
+  };
+
+  thumb.onpointermove = (event) => {
+    if (drag?.id !== event.pointerId || drag.stop !== stop) {
+      return;
+    }
+    // [zh] 用按下时的偏移量，抓在手柄边缘也不会跳到指针中心。
+    // [en] Measure from pointer down so grabbing the rim never snaps the handle to the pointer.
+    const delta = event.clientX - drag.x;
+    move(
+      stop,
+      drag.origin + (100 * delta) / rail.getBoundingClientRect().width,
+    );
+  };
+
+  thumb.onpointerup = (event) => {
+    if (drag?.id === event.pointerId) {
+      drag = null;
+    }
+  };
+  thumb.onpointercancel = thumb.onlostpointercapture = (event) => {
+    if (drag?.id === event.pointerId) {
+      cancel();
+    }
+  };
+  thumb.onkeydown = (event) => {
+    const keys = {
+      ArrowLeft: -1,
+      ArrowDown: -1,
+      ArrowRight: 1,
+      ArrowUp: 1,
+      Home: -100,
+      End: 100,
+    };
+    if (Object.hasOwn(keys, event.key) && !drag) {
+      event.preventDefault();
+      move(stop, stop.at + keys[event.key]);
+    }
+  };
+  thumb.onfocus = thumb.onblur = paint;
+}
+
+function cancel() {
+  if (!drag) {
+    return;
+  }
+  const { stop, origin, id } = drag;
+  // [zh] 先结束这次操作，释放捕获时触发的事件不能再次回滚。
+  // [en] End the gesture first so losing capture cannot roll back the edit again.
+  drag = null;
+  if (stop.thumb.hasPointerCapture(id)) {
+    stop.thumb.releasePointerCapture(id);
+  }
+  move(stop, origin);
+}
+
+document.onkeydown = (event) => {
+  if (event.key === 'Escape') {
+    cancel();
+  }
+};
+window.onblur = cancel;
+
+@@ file panel.js javascript
+$('figure').setAttribute(
+  'aria-label',
+  t('Solstice 唱片封面', 'Solstice record sleeve'),
+);
+$('h1').textContent = t('封面渐变', 'Cover gradient');
+$('#hint').textContent = t(
+  '拖动色标，或用方向键微调位置。',
+  'Drag a stop. Use arrows to fine-tune.',
+);
+$('#reset').textContent = t('重置', 'Reset');
+
+for (const stop of stops) {
+  const { thumb, name, color } = stop;
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.style.setProperty('--ink', color);
+  thumb.style.setProperty('--ink', color);
+  thumb.setAttribute('aria-label', name);
+  thumb.setAttribute('aria-describedby', 'hint');
+  row.innerHTML =
+    '<strong></strong><button class="less">−</button><output></output><button class="more">+</button>';
+  row.querySelector('strong').textContent = name;
+  row.querySelector('output').setAttribute('aria-label', name);
+  for (const step of [-10, 10]) {
+    const button = row.querySelector(step < 0 ? '.less' : '.more');
+    const sign = step < 0 ? '−' : '+';
+    button.setAttribute(
+      'aria-label',
+      name + ' ' + sign + t('10 个百分点', '10 percentage points'),
+    );
+    button.title = button.getAttribute('aria-label');
+    button.onclick = () => {
+      if (!drag) {
+        move(stop, stop.at + step);
+      }
+    };
+  }
+  stop.row = row;
+  $('#controls').append(row);
+  bind(stop);
+}
+
+function reset() {
+  cancel();
+  for (const stop of stops) {
+    stop.at = stop.start;
+  }
+  paint();
+}
+
+$('#reset').onclick = reset;
+reset();
+
+@@ file cover.css css
+figure {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: clamp(28px, 5vw, 64px) 0;
+  background: linear-gradient(125deg, #f1eee9, #d6d3d0);
+}
+
+.album {
+  position: relative;
+  width: 65%;
+  aspect-ratio: 1;
+  transform: translateX(-14%);
+  container-type: inline-size;
+}
+
+.disc {
+  position: absolute;
+  inset: 2% -28% 2% 32%;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle, #ffffff0e 0 0.35%, #0003 0.5% 1%),
+    repeating-conic-gradient(
+      from 15deg,
+      #111116 0deg,
+      #3f3f46 26deg,
+      #101015 50deg,
+      #19191e 90deg
+    );
+  border: 1cqw solid #16151a;
+  box-shadow: 0 2cqw 3cqw #20182850;
+}
+
+.sleeve {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  color: #fff9e6;
+  background: linear-gradient(var(--ramp));
+  text-shadow: 0 0.3cqw 1.8cqw #30154033;
+  box-shadow:
+    0 5cqw 7cqw -2cqw #1b10234d,
+    0 0.8cqw 1.2cqw #21112040,
+    inset 0 0 0 1px #0001;
+}
+
+.sleeve::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    #0002,
+    transparent 0.5%,
+    #fff2 1%,
+    transparent 2.2%
+  );
+}
+
+.sleeve b {
+  display: block;
+  margin: 5% 0 2%;
+  font:
+    italic 22cqw/1 Georgia,
+    serif;
+  letter-spacing: -1.4cqw;
+  padding-right: 2cqw;
+}
+
+.sleeve span {
+  font:
+    600 2.7cqw/1.2 Arial,
+    sans-serif;
+  letter-spacing: 0.46cqw;
+}
+
+.sun {
+  position: absolute;
+  inset: 41% 28% 15%;
+  border-radius: 50%;
+  background: linear-gradient(#fffdec, #fff1bd);
+  mask-image:
+    linear-gradient(black 52%, transparent 52%),
+    repeating-linear-gradient(black 0 5%, transparent 5% 8%);
+}
+
+footer {
+  position: absolute;
+  inset: auto 6% 5%;
+  display: flex;
+  justify-content: space-between;
+  color: #302340;
+  text-shadow: none;
+}
+
+.sleeve footer span {
+  font-size: 2.65cqw;
+  letter-spacing: 0.2cqw;
+}
+
+@@ file editor.css css
 body {
   margin: 0;
-  background: #f6f8fb;
-  color: #182d42;
-  font: 14px system-ui;
+  background: #f5f4f2;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  color: #22222a;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
 }
 
 main {
-  max-width: 460px;
-  margin: auto;
-  padding: 12px;
+  display: grid;
+  width: min(94%, 940px);
+  grid-template-columns: 1.12fr minmax(294px, 1fr);
+  background: #fff;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow:
+    0 12px 42px #33273c0e,
+    0 0 0 1px #241c2910;
+  margin: 14px 0;
+}
+
+section {
+  align-self: center;
+  padding: clamp(19px, 3.6vw, 46px);
+}
+
+header,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 h1 {
-  font-size: 18px;
-  margin: 0;
+  margin: 0 auto 0 0;
+  font-size: clamp(20px, 2.2vw, 26px);
+  letter-spacing: -0.03em;
 }
 
-table {
-  width: 100%;
-  table-layout: fixed;
-  border-spacing: 3px;
-  font-variant-numeric: tabular-nums;
-}
-
-caption {
-  text-align: left;
-  margin: 5px 0;
-  color: #42586a;
-}
-
-th:first-child,
-thead td {
-  width: 22px;
-}
-
-tbody td {
-  background: white;
-  border: 1px solid #dbe3e9;
-  border-radius: 5px;
-  padding: 5px;
-  text-align: center;
-}
-
-.locked {
-  background: #e3e7ec;
-  color: #42586a;
-}
-
-.changed {
-  background: #d0f4e4;
-  border-color: #228464;
-  color: #12523e;
-  font-weight: 700;
-}
-
-fieldset {
-  border: 0;
-  padding: 0;
-  margin: 12px 0;
-  min-width: 0;
-}
-
-legend {
-  padding: 0;
-  margin-bottom: 6px;
-}
-
-#source {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-
-label {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: #47617c;
-  font-size: 12px;
-}
-
-input {
-  min-width: 0;
-  width: 100%;
-  padding: 5px;
-  border: 1px solid #c5d0dd;
-  border-radius: 5px;
-  font: 16px system-ui;
-  text-align: center;
-  color: #182d42;
-}
-
-nav {
-  display: flex;
-  gap: 6px;
+p {
+  margin: 6px 0 0;
+  color: #656575;
+  font-size: 13px;
 }
 
 button {
-  font: inherit;
-  color: #15334f;
-  background: #dde6ef;
-  border: 0;
-  border-radius: 6px;
-  padding: 7px 13px;
+  border: 1px solid #dedee5;
+  background: white;
+  color: inherit;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  font: 500 20px/1 system-ui;
+  touch-action: manipulation;
 }
 
-#paste {
-  color: white;
-  background: #105391;
+#reset {
+  width: auto;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+button:hover:enabled {
+  background: #f4f3f8;
+}
+
+button:active:enabled {
+  background: #eae8f3;
 }
 
 button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: default;
 }
 
-output {
+#rail {
+  position: relative;
+  height: 42px;
+  margin: 54px 4px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--ramp));
+}
+
+/* [zh] 两个拖动区域分列色带上下。即使位置相同，也能分别抓住。 */
+/* [en] Keep hit areas on opposite sides of the ramp so coincident stops stay reachable. */
+[role='slider'] {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+
+#violet {
+  bottom: calc(100% - 5px);
+}
+
+#coral {
+  top: calc(100% - 5px);
+}
+
+[role='slider']::before {
+  content: '';
+  position: absolute;
+  height: 38px;
+  background: #fff;
+  width: 2px;
+  box-shadow: 0 0 2px #28103180;
+}
+
+#violet::before {
+  top: 50%;
+}
+
+#coral::before {
+  bottom: 50%;
+}
+
+[role='slider']::after {
+  content: '';
+  z-index: 1;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 3px solid white;
+  box-shadow:
+    0 1px 5px #20193236,
+    0 0 0 1px #18163838;
+}
+
+[role='slider']:focus::after {
+  outline: 2px solid #241f33;
+  outline-offset: 2px;
+}
+
+[role='slider']:active {
+  cursor: grabbing;
+}
+
+[role='slider'] span {
+  display: none;
+  position: absolute;
+  left: 100%;
+  white-space: nowrap;
+  font: 600 12px/1.5 system-ui;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+[role='slider']:focus span {
   display: block;
-  margin-top: 9px;
-  color: #704817;
+}
+
+[role='slider'].near-end span {
+  left: auto;
+  right: 100%;
+}
+
+[role='slider']:hover::after {
+  width: 26px;
+  height: 26px;
+}
+
+.row {
+  border-top: 1px solid #ecebf0;
+  padding: 12px 0;
+}
+
+.row:last-child {
+  padding-bottom: 0;
+}
+
+strong {
+  margin-right: auto;
+  font-weight: 550;
+}
+
+strong::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 9px;
+  vertical-align: 0;
+  background: var(--ink);
+  border-radius: 50%;
+}
+
+.active strong {
+  font-weight: 700;
+}
+
+output {
+  width: 4ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 620px) {
+  main {
+    grid-template-columns: 1fr;
+    width: min(94%, 440px);
+  }
+
+  .album {
+    width: min(60%, 31svh);
+  }
+
+  section {
+    padding: 22px;
+  }
 }
