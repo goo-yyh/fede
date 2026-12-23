@@ -275,6 +275,7 @@ if (!allowed.every(value=>args.includes(value)) || process.env.FEDE_DUMMY_SECRET
  !prompt.includes(${JSON.stringify(standards)}) ||
  prompt.includes(${JSON.stringify(frontend)}) !== ${track === 'fe'} ||
  prompt.includes('含 JS 时必须选择 React 或 Vue') !== ${track === 'fe'} ||
+ prompt.includes('React 用 main.tsx 和 JSX 标签，Vue 用 App.vue') !== ${track === 'fe'} ||
  prompt.includes('## 内容与生产') || prompt.includes('## 页面与验收') || prompt.includes('## 发布与线上核验') ||
  !prompt.includes(${JSON.stringify(references[track])}) ||
  prompt.includes(${JSON.stringify(references[track === 'fe' ? 'be' : 'fe'])}) ||
@@ -330,6 +331,9 @@ console.log(JSON.stringify({type:'item.completed',item:{type:${JSON.stringify(se
     await assert.rejects(run('--track', 'fe'), /one code-only section/);
     clean();
     // Distinct second errors confirm each defect sent the editor through one repair attempt.
+    install(true, lesson.replace("from './App.vue'", "from './missing.vue'"), missingTranslation);
+    await assert.rejects(run('--track', 'fe'), /localized comments/);
+    clean();
     install(true, lesson.replace('async function readHead(', 'async function @('), missingTranslation);
     await assert.rejects(run('--track', 'fe'), /localized comments/);
     clean();
@@ -393,7 +397,7 @@ test('a new manual FE import cannot drop its framework or mislabel the runtime',
     writeFileSync(path, draft);
     await assert.rejects(
       daily(['--date', meta.date, '--track', 'fe', '--from', drafts], { root }),
-      runtime ? /missing framework entry call createRoot/ : /JavaScript requires runtime/,
+      /component \.vue requires runtime vue/,
     );
     assert.equal(readFileSync(path, 'utf8'), draft);
     assert.deepEqual(readdirSync(root), []);

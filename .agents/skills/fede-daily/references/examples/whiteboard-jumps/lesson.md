@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "fe",
-  "revision": 11,
+  "revision": 12,
   "types": [
     "工程实现",
     "工程难题"
@@ -221,43 +221,53 @@
   ],
   "output": "",
   "excerpts": {
-    "src/board.js:99-132": "5b0118a9f6bbb629",
-    "src/bridges.js:1-56": "967c736fa8a829ba",
-    "src/drag.js:1-61": "4839d5beb3af14ae"
+    "main.tsx:111-139": "8eee3abd7051c024",
+    "src/bridges.ts:11-66": "892f8a94e896e370",
+    "src/drag.ts:1-66": "d673119a8b4c1422"
   }
 }
 ---
 @@ zh solution
 ### 代码
-{{code:src/bridges.js:1-56}}
-{{code:src/board.js:99-132}}
-{{code:src/drag.js:1-61}}
+{{code:src/bridges.ts:11-66}}
+{{code:main.tsx:111-139}}
+{{code:src/drag.ts:1-66}}
 
 @@ en solution
 ### Code
-{{code:src/bridges.js:1-56}}
-{{code:src/board.js:99-132}}
-{{code:src/drag.js:1-61}}
+{{code:src/bridges.ts:11-66}}
+{{code:main.tsx:111-139}}
+{{code:src/drag.ts:1-66}}
 
 @@ file index.html html
 <div id="app"></div>
 
-@@ file src/bridges.js javascript
-function segments([[x, y], [u, v]]) {
+@@ file src/bridges.ts typescript
+export type Point = [x: number, y: number];
+export type Wire = [Point, Point];
+export type Mode = 'arc' | 'gap' | 'flat';
+export type Segment = {
+  horizontal: boolean;
+  fixed: number;
+  from: number;
+  to: number;
+};
+
+function segments([[x, y], [u, v]]: Wire): Segment[] {
   return [
     { horizontal: true, fixed: y, from: x, to: u },
     { horizontal: false, fixed: u, from: y, to: v },
   ].filter((part) => part.from !== part.to);
 }
 
-function inside(value, { from, to }) {
+function inside(value: number, { from, to }: Segment) {
   // [zh] 排除两端，拐角和丁字接头也就不会被当作穿越。
   // [en] Excluding both ends also rules out elbows and T-junctions.
   return value > Math.min(from, to) && value < Math.max(from, to);
 }
 
-function crossings(part, below) {
-  const hits = new Set();
+function crossings(part: Segment, below: Segment[]) {
+  const hits = new Set<number>();
   for (const other of below) {
     if (
       part.horizontal !== other.horizontal &&
@@ -273,14 +283,14 @@ function crossings(part, below) {
   return [...hits].sort((a, b) => direction * (a - b));
 }
 
-function buildPath(wire, below, style) {
+export function buildPath(wire: Wire, below: Segment[], style: Mode) {
   const parts = segments(wire);
   let path = 'M' + wire[0];
   let count = 0;
 
   for (const part of parts) {
     const { horizontal, fixed, from, to } = part;
-    const point = (n) => (horizontal ? [n, fixed] : [fixed, n]);
+    const point = (n: number) => (horizontal ? [n, fixed] : [fixed, n]);
     const forward = from < to;
     // [zh] 交点至少相隔一格（20），半径 8 的相邻拱桥不会重叠。
     // [en] With a grid pitch of 20, adjacent radius-8 arcs cannot overlap.
@@ -300,23 +310,28 @@ function buildPath(wire, below, style) {
   return { path, count, parts };
 }
 
-@@ file src/drag.js javascript
-function snap({ currentTarget, clientX, clientY }) {
+@@ file src/drag.ts typescript
+import { useRef, useState, type PointerEvent } from 'react';
+import type { Point, Wire } from './bridges.ts';
+
+type BoardPointer = PointerEvent<SVGSVGElement>;
+
+function snap({ currentTarget, clientX, clientY }: BoardPointer): Point {
   // [zh] 先把屏幕坐标变回画布坐标，再吸附到网格，缩放后仍然对齐。
   // [en] Invert the view transform before snapping so zoom preserves alignment.
   const point = new DOMPoint(clientX, clientY).matrixTransform(
-    currentTarget.getScreenCTM().inverse(),
+    currentTarget.getScreenCTM()!.inverse(),
   );
-  const grid = (n, size) =>
+  const grid = (n: number, size: number) =>
     Math.max(20, Math.min(size - 20, Math.round(n / 20) * 20));
   return [grid(point.x, 560), grid(point.y, 320)];
 }
 
-function useDrawing(commit) {
-  const drag = React.useRef(null);
-  const [draft, setDraft] = React.useState(null);
+export function useDrawing(commit: (wire: Wire) => void) {
+  const drag = useRef<{ id: number; origin: Point } | null>(null);
+  const [draft, setDraft] = useState<Wire | null>(null);
 
-  function start(event) {
+  function start(event: BoardPointer) {
     if (drag.current || event.button !== 0) {
       return;
     }
@@ -324,7 +339,7 @@ function useDrawing(commit) {
     drag.current = { id: event.pointerId, origin: snap(event) };
   }
 
-  function move(event) {
+  function move(event: BoardPointer) {
     if (drag.current?.id === event.pointerId) {
       setDraft([drag.current.origin, snap(event)]);
     }
@@ -332,14 +347,14 @@ function useDrawing(commit) {
 
   // [zh] 捕获被取消时清掉预览，未完成的线不能进入撤销历史。
   // [en] On capture loss, discard the preview without adding an undo step.
-  function cancel(event) {
+  function cancel(event: BoardPointer) {
     if (drag.current?.id === event.pointerId) {
       drag.current = null;
       setDraft(null);
     }
   }
 
-  function finish(event) {
+  function finish(event: BoardPointer) {
     if (drag.current?.id !== event.pointerId) {
       return;
     }
@@ -363,8 +378,18 @@ function useDrawing(commit) {
   };
 }
 
-@@ file src/board.js javascript
-const example = [
+@@ file main.tsx tsx
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import {
+  buildPath,
+  type Wire,
+  type Mode,
+  type Segment,
+} from './src/bridges.ts';
+import { useDrawing } from './src/drag.ts';
+
+const example: Wire[] = [
   [
     [40, 100],
     [400, 280],
@@ -383,25 +408,26 @@ const example = [
   ],
 ];
 const colors = ['#087f72', '#5054cf', '#df591e', '#b43d78'];
-const h = React.createElement;
 const hint =
   document.documentElement.lang === 'zh'
     ? '在两个网格点之间拖动画线。'
     : 'Drag between grid points to draw a connector.';
 
-function wireShape(wire, index, path, mode) {
+function wireShape(wire: Wire, index: number, path: string, mode: Mode) {
   const stroke = colors[index % colors.length];
-  return h(
-    'g',
-    { key: index, stroke },
-    mode === 'arc' && h('path', { d: path, className: 'outline' }),
-    h('path', { d: path, className: 'wire' }),
-    wire.map(([cx, cy], i) => h('circle', { key: i, cx, cy, r: 6 })),
+  return (
+    <g key={index} stroke={stroke}>
+      {mode === 'arc' && <path d={path} className="outline" />}
+      <path d={path} className="wire" />
+      {wire.map(([cx, cy], i) => (
+        <circle key={i} cx={cx} cy={cy} r={6} />
+      ))}
+    </g>
   );
 }
 
-function savedLayer(routes, mode) {
-  const below = [];
+function savedLayer(routes: Wire[], mode: Mode) {
+  const below: Segment[] = [];
   let count = 0;
   const shapes = routes.map((wire, index) => {
     const result = buildPath(wire, below, mode);
@@ -409,62 +435,63 @@ function savedLayer(routes, mode) {
     count += result.count;
     return wireShape(wire, index, result.path, mode);
   });
-  return { below, count, layer: h('g', { id: 'saved' }, shapes) };
+  return { below, count, layer: <g id="saved">{shapes}</g> };
 }
 
 function Grid() {
-  const pattern = {
-    id: 'grid',
-    width: 20,
-    height: 20,
-    patternUnits: 'userSpaceOnUse',
-    x: -10,
-    y: -10,
-  };
-  return h(
-    React.Fragment,
-    null,
-    h(
-      'defs',
-      null,
-      h(
-        'pattern',
-        pattern,
-        h('circle', { cx: 10, cy: 10, r: 1.5, fill: '#d8dce3' }),
-      ),
-    ),
-    h('rect', { width: 560, height: 320, fill: 'url(#grid)' }),
+  return (
+    <>
+      <defs>
+        <pattern
+          id="grid"
+          width={20}
+          height={20}
+          patternUnits="userSpaceOnUse"
+          x={-10}
+          y={-10}
+        >
+          <circle cx={10} cy={10} r={1.5} fill="#d8dce3" />
+        </pattern>
+      </defs>
+      <rect width={560} height={320} fill="url(#grid)" />
+    </>
   );
 }
 
-function Toolbar({ mode, setMode }) {
-  return h(
-    'header',
-    null,
-    h('strong', null, 'Wireboard'),
-    h(
-      'nav',
-      { 'aria-label': 'Line jumps' },
-      ['Arc', 'Gap', 'Flat'].map((label) => {
-        const id = label.toLowerCase();
-        return h(
-          'button',
-          {
-            key: id,
-            id,
-            'aria-pressed': mode === id,
-            onClick: () => setMode(id),
-          },
-          label,
-        );
-      }),
-    ),
+const modes = [
+  { id: 'arc', label: 'Arc' },
+  { id: 'gap', label: 'Gap' },
+  { id: 'flat', label: 'Flat' },
+] as const;
+
+type ToolbarProps = {
+  mode: Mode;
+  setMode: (mode: Mode) => void;
+};
+
+function Toolbar({ mode, setMode }: ToolbarProps) {
+  return (
+    <header>
+      <strong>Wireboard</strong>
+      <nav aria-label="Line jumps">
+        {modes.map(({ id, label }) => (
+          <button
+            key={id}
+            id={id}
+            aria-pressed={mode === id}
+            onClick={() => setMode(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+    </header>
   );
 }
 
 function Board() {
   const [routes, setRoutes] = React.useState(example);
-  const [mode, setMode] = React.useState('arc');
+  const [mode, setMode] = React.useState<Mode>('arc');
   const { draft, events } = useDrawing((wire) =>
     setRoutes((prev) => [...prev, wire]),
   );
@@ -477,46 +504,38 @@ function Board() {
   const disabled = !routes.length;
   const undo = () => setRoutes((prev) => prev.slice(0, -1));
 
-  return h(
-    'main',
-    null,
-    h(Toolbar, { mode, setMode }),
-    h(
-      'svg',
-      { viewBox: '0 0 560 320', 'aria-label': hint, ...events },
-      h(Grid),
-      h(
-        'g',
-        { id: 'wires' },
-        saved.layer,
-        h(
-          'g',
-          { id: 'draft' },
-          preview && wireShape(draft, routes.length, preview.path, mode),
-        ),
-      ),
-    ),
-    h(
-      'footer',
-      null,
-      h('button', { id: 'undo', disabled, onClick: undo }, '↶ Undo'),
-      h(
-        'button',
-        { id: 'clear', disabled, onClick: () => setRoutes([]) },
-        'Clear',
-      ),
-      h(
-        'button',
-        { id: 'sample', onClick: () => setRoutes(example) },
-        'Example',
-      ),
-      h('output', null, total === 1 ? '1 crossing' : total + ' crossings'),
-    ),
-    h('small', null, hint),
+  return (
+    <main>
+      <Toolbar mode={mode} setMode={setMode} />
+      <svg viewBox="0 0 560 320" aria-label={hint} {...events}>
+        <Grid />
+        <g id="wires">
+          {saved.layer}
+          <g id="draft">
+            {draft &&
+              preview &&
+              wireShape(draft, routes.length, preview.path, mode)}
+          </g>
+        </g>
+      </svg>
+      <footer>
+        <button id="undo" disabled={disabled} onClick={undo}>
+          ↶ Undo
+        </button>
+        <button id="clear" disabled={disabled} onClick={() => setRoutes([])}>
+          Clear
+        </button>
+        <button id="sample" onClick={() => setRoutes(example)}>
+          Example
+        </button>
+        <output>{total === 1 ? '1 crossing' : total + ' crossings'}</output>
+      </footer>
+      <small>{hint}</small>
+    </main>
   );
 }
 
-ReactDOM.createRoot(document.getElementById('app')).render(h(Board));
+createRoot(document.getElementById('app')!).render(<Board />);
 
 @@ file board.css css
 body {

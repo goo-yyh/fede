@@ -113,6 +113,7 @@ impl Runner {
             digest.update(fs::read("packages/preview.mjs")?);
             if matches!(lesson.meta.runtime.as_deref(), Some("react" | "vue")) {
                 digest.update(fs::read("packages/runtime-node.mjs")?);
+                digest.update(fs::read("packages/components-node.mjs")?);
                 digest.update(fs::read("package-lock.json")?);
             }
             fs::write(work.join("project/plan.json"), serde_json::to_vec(lesson)?)?;

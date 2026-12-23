@@ -81,16 +81,17 @@ fn check_path(path: &str, language: &str, track: &str) -> Result<()> {
             }),
         "unsafe path: {path}"
     );
-    let ext = path.rsplit('.').next().unwrap_or_default();
+    let ext = path.rsplit_once('.').map_or("", |(_, ext)| ext);
     let valid = match (track, ext) {
         ("be", "rs") => path.starts_with("src/") || path.starts_with("tests/"),
         ("fe", "html") => path == "index.html",
-        ("fe", "js" | "css") => true,
+        ("fe", "js" | "css" | "vue" | "tsx" | "ts") => true,
         _ => false,
     };
     let expected = match ext {
         "rs" => "rust",
         "js" => "javascript",
+        "ts" => "typescript",
         _ => ext,
     };
     ensure!(
@@ -178,8 +179,12 @@ fn sections(body: &str, meta: Meta) -> Result<Lesson> {
 }
 
 fn check_frontend(lesson: &Lesson) -> Result<()> {
+    let has = |language: &str| lesson.files.iter().any(|f| f.language == language);
+    let vue = has("vue");
+    let tsx = has("tsx");
+    let modules = vue || tsx || has("typescript");
     // Published editions before the switch keep their original DOM programs.
-    if lesson.meta.date.as_str() < "2026-12-21" {
+    if !modules && lesson.meta.date.as_str() < "2026-12-21" {
         return Ok(());
     }
     static INLINE: LazyLock<Regex> = LazyLock::new(|| {
@@ -195,16 +200,45 @@ fn check_frontend(lesson: &Lesson) -> Result<()> {
             .any(|f| f.language == "html" && INLINE.is_match(&f.content)),
         "fe: move inline JavaScript to a React or Vue component"
     );
-    let scripts = || lesson.files.iter().filter(|f| f.language == "javascript");
-    if scripts().next().is_none() {
+    if !modules && !has("javascript") {
         return Ok(());
     }
-    let (create, mount) = match lesson.meta.runtime.as_deref() {
-        Some("react") => ("createRoot", "render"),
-        Some("vue") => ("createApp", "mount"),
+    let runtime = lesson.meta.runtime.as_deref();
+    ensure!(
+        !vue || runtime == Some("vue"),
+        "fe: component .vue requires runtime vue"
+    );
+    ensure!(
+        !tsx || runtime == Some("react"),
+        "fe: component .tsx requires runtime react"
+    );
+    let (create, mount, entry) = match runtime {
+        Some("react") => ("createRoot", "render", "main.tsx"),
+        Some("vue") => ("createApp", "mount", "main.js"),
         _ => bail!("fe: JavaScript requires runtime react or vue"),
     };
-    // Check the entry point across files. Component ownership is reviewed with the preview.
+    // Helper modules cannot stand in for the entry. Older classic scripts run in file order.
+    let use_entry = modules || lesson.meta.date.as_str() >= "2026-12-24";
+    if use_entry && runtime == Some("vue") {
+        ensure!(
+            lesson.files.iter().any(|f| f.path == "App.vue"),
+            "fe: component Vue requires App.vue"
+        );
+    }
+    let scripts = || {
+        lesson.files.iter().filter(|f| {
+            if use_entry {
+                f.path == entry
+            } else {
+                f.language == "javascript"
+            }
+        })
+    };
+    ensure!(
+        scripts().next().is_some(),
+        "fe: component entry {entry} required"
+    );
+    // Component ownership is reviewed with the preview.
     for method in [create, mount] {
         let call = Regex::new(&format!(r"\b{method}\s*\("))?;
         ensure!(

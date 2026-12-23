@@ -217,7 +217,7 @@ export function workspace(root: HTMLElement) {
       view.title = zh ? '运行预览' : 'Live preview';
       view.sandbox.add('allow-scripts');
       view.referrerPolicy = 'no-referrer';
-      view.srcdoc = buildPreview(data, ticket, library, config.l);
+      view.srcdoc = buildPreview(data, ticket, library, config.l, config.compiled);
       frame = view;
       stage.append(view);
     } catch {

@@ -1,11 +1,33 @@
 import { sourceTokens } from './source-tokens.mjs';
 
+const lineComment = ['//', ''];
 const syntax = {
-  rust: ['//', ''],
-  javascript: ['//', ''],
+  rust: lineComment,
+  javascript: lineComment,
+  typescript: lineComment,
+  tsx: lineComment,
   css: ['/*', ' */'],
   html: ['<!--', ' -->'],
 };
+
+const inScope = (part, name) => part.scopes.some((scope) => scope.scopeName === name);
+
+// Vue embeds three grammars. JSX braces enclose the comment but aren't part of its token.
+function commentSyntax(language, row) {
+  if (language === 'vue') {
+    if (row.some((part) => inScope(part, 'source.css'))) return syntax.css;
+    if (row.some((part) => inScope(part, 'source.js') || inScope(part, 'source.ts'))) return lineComment;
+    return syntax.html;
+  }
+  if (
+    language === 'tsx' &&
+    row.some(
+      (part) => inScope(part, 'comment.block.tsx') && inScope(part, 'meta.embedded.expression.tsx'),
+    )
+  )
+    return ['{/*', ' */}'];
+  return syntax[language];
+}
 
 function failure(path, line, reason) {
   throw new Error(`localized comments: ${path}:${line} ${reason}`);
@@ -40,12 +62,15 @@ function project(file, lang) {
       pairs: 0,
     };
   }
-  const delimiters = syntax[language];
-  if (!delimiters) return { content, pairs: 0 };
-  const [start, end] = delimiters;
+  if (!syntax[language] && language !== 'vue') return { content, pairs: 0 };
   const lines = content.split('\n');
   const rows = sourceTokens(file, true).map((row) => row.flatMap((t) => t.explanation));
   if (language === 'css') checkCssLines(path, rows);
+  if (language === 'vue')
+    checkCssLines(
+      path,
+      rows.map((row) => row.filter((part) => inScope(part, 'source.css'))),
+    );
   const comments = rows.map((row) =>
     row
       .filter((part) => part.scopes.some((scope) => scope.scopeName.startsWith('comment.')))
@@ -61,17 +86,19 @@ function project(file, lang) {
       output.push(line);
       continue;
     }
+    const [start, end] = commentSyntax(language, rows[i]);
     const prefix = line.slice(0, line.length - line.trimStart().length) + start + ' ';
     const read = (index, locale) => {
       const text = lines[index] ?? '';
       const head = prefix + '[' + locale + '] ';
-      if (comments[index] !== text.trim() || !text.startsWith(head) || !text.endsWith(end))
+      const comment = start === '{/*' ? '{' + comments[index] + '}' : comments[index];
+      if (comment !== text.trim() || !text.startsWith(head) || !text.endsWith(end))
         failure(path, index + 1, 'expected ' + head.trim() + ' comment');
       const body = text.slice(head.length, text.length - end.length);
       if (
         !body.trim() ||
         /\[(?:zh|en)\]/.test(body) ||
-        (end && body.includes(end.trim())) ||
+        (end && body.includes(start === '{/*' ? '*/' : end.trim())) ||
         (locale === 'zh'
           ? !/\p{Script=Han}/u.test(body)
           : /\p{Script=Han}/u.test(body) || !/[a-z]/i.test(body))

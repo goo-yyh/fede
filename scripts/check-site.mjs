@@ -11,6 +11,8 @@ import { tmpdir } from 'node:os';
 import { once } from 'node:events';
 import { readSitemap } from './indexnow.mjs';
 import { buildPreview } from '../packages/preview.mjs';
+import { compileComponents } from '../packages/components-node.mjs';
+import { readRuntime } from '../packages/runtime-node.mjs';
 import { localizedSource } from '../packages/localized-source.mjs';
 import { questionParts } from '../packages/question.mjs';
 import { routeEdition } from '../packages/edition-routing.mjs';
@@ -82,7 +84,7 @@ function checkComments(lesson, lang, sourceFor) {
   for (const file of lesson.files) {
     const source = sourceFor(file.path);
     for (const line of file.content.split('\n')) {
-      const comment = line.match(/^\s*(?:\/\/|\/\*|<!--)\s+\[(zh|en)\] /);
+      const comment = line.match(/^\s*(?:\/\/|\{?\/\*|<!--)\s+\[(zh|en)\] /);
       if (!comment) continue;
       assert.ok(!source.includes(line), 'Language marker leaked into ' + file.path);
       assert.equal(
@@ -354,7 +356,18 @@ async function checkResult(root, lesson, lang) {
     assert.ok((await frame.boundingBox()).height > 100);
     assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts');
     const srcdoc = await frame.getAttribute('srcdoc');
-    checkComments(lesson, lang, () => srcdoc);
+    // Bundlers can remove comments. Rebuild the expected iframe from the projected
+    // source and compare the whole document, including the actual runtime and CSS.
+    const files = lesson.files.map((file) => localizedSource(file, lang));
+    const compiled = await compileComponents(files, lesson.runtime);
+    if (compiled) {
+      const ticket = srcdoc.match(/session:'([a-z0-9-]+)'/)?.[1];
+      assert.ok(ticket);
+      const expected = buildPreview(files, ticket, readRuntime(lesson.runtime), lang, compiled);
+      assert.ok(srcdoc === expected, 'Component preview differs from localized source');
+    } else {
+      checkComments(lesson, lang, () => srcdoc);
+    }
     await assertPreview(frame.contentFrame(), lesson.checks);
     const html = lesson.files.find((f) => f.path === 'index.html').content;
     if (!/<html\b[^>]*\blang\s*=/i.test(html)) {

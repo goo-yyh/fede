@@ -2,9 +2,11 @@ import { assertPreview } from './assert-preview.mjs';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { buildPreview } from '../packages/preview.mjs';
+import { compileComponents } from '../packages/components-node.mjs';
 
 // This helper only consumes the verifier's in-memory plan. It never imports lesson JS.
 const { files, checks, runtime = 'dom' } = JSON.parse(await readFile('plan.json', 'utf8'));
+const compiled = await compileComponents(files, runtime);
 const libraries =
   runtime === 'dom' ? '' : (await import('../packages/runtime-node.mjs')).readRuntime(runtime);
 const channel = process.env.FEBE_BROWSER || 'chrome';
@@ -39,7 +41,7 @@ try {
       frame.srcdoc = doc;
       document.body.append(frame);
     },
-    buildPreview(files, 'verify', libraries),
+    buildPreview(files, 'verify', libraries, 'en', compiled),
   );
   await page.waitForFunction(() => window.preview.ready, null, { timeout: 5000 });
   const frame = page.frameLocator('iframe');

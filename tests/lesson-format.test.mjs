@@ -59,6 +59,41 @@ test('Rust, the Cargo manifest and the generated lockfile follow separate conven
   assert.equal(await formatSource({ path: 'Cargo.lock', language: 'toml', content: lock }), lock);
 });
 
+test('component formatting keeps Vue bindings, typed JSX and source ranges intact', async () => {
+  const lesson = [
+    '@@ zh solution',
+    '### 实现',
+    '{{code:App.vue:2-2}}',
+    '@@ en solution',
+    '### Implementation',
+    '{{code:App.vue:2-2}}',
+    '@@ file App.vue vue',
+    '<template><button @click="n++">{{n}}</button></template>',
+    '<script setup>const n=ref(0)</script>',
+    '<style>button{color:red}</style>',
+    '',
+  ].join('\n');
+  const draft = await formatDraft({ 'lesson.md': lesson });
+  const formatted = draft['lesson.md'];
+  assert.equal(formatted.split('{{code:App.vue:4-6}}').length, 3);
+  assert.ok(formatted.includes('<button @click="n++">{{ n }}</button>'));
+  assert.ok(formatted.includes('<script setup>\nconst n = ref(0);\n</script>'));
+  assert.ok(formatted.includes('button {\n  color: red;\n}'));
+  assert.deepEqual(await formatDraft(draft), draft);
+  assert.equal(
+    await formatSource({
+      path: 'App.tsx',
+      language: 'tsx',
+      content: 'const label=(n:number)=><b>{n}</b>',
+    }),
+    'const label = (n: number) => <b>{n}</b>;\n',
+  );
+  assert.equal(
+    await formatSource({ path: 'n.ts', language: 'typescript', content: 'const n=<number>1' }),
+    'const n = <number>1;\n',
+  );
+});
+
 test('each displayed language keeps the same formatted code with just its own comment', async () => {
   const path = 'code.js',
     language = 'javascript';

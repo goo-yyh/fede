@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "fe",
-  "revision": 8,
+  "revision": 9,
   "types": [
     "底层原理",
     "工程实现"
@@ -73,17 +73,20 @@
   ],
   "output": "",
   "excerpts": {
-    "demo.js:16-39": "8e179c6d53a9ef3a"
+    "App.vue:1-26": "afaa5e01bc9aacd4",
+    "reader.js:13-37": "1fa3f9e1df7a0dfe"
   }
 }
 ---
 @@ zh solution
 ### 代码
-{{code:demo.js:16-39}}
+{{code:reader.js:13-37}}
+{{code:App.vue:1-26}}
 
 @@ en solution
 ### Code
-{{code:demo.js:16-39}}
+{{code:reader.js:13-37}}
+{{code:App.vue:1-26}}
 
 @@ file index.html html
 <div id="app"></div>
@@ -117,11 +120,8 @@ output {
   padding-inline-start: 0.8rem;
 }
 
-@@ file demo.js javascript
-const { h, ref } = Vue;
-const zh = document.documentElement.lang === 'zh';
-
-async function readHead(preventCancel) {
+@@ file reader.js javascript
+export async function readHead(preventCancel) {
   let cancelled = 0;
   const stream = new ReadableStream({
     start(controller) {
@@ -159,32 +159,36 @@ async function readHead(preventCancel) {
   }
 }
 
-Vue.createApp({
-  setup() {
-    const result = ref('');
-    let revision = 0;
+@@ file App.vue vue
+<template>
+  <main>
+    <button id="normal" @click="run(false)">
+      {{ zh ? '默认' : 'Default' }}
+    </button>
+    <button id="keep" @click="run(true)">{{ zh ? '保留' : 'Preserve' }}</button>
+    <output id="result" aria-live="polite">{{ result }}</output>
+  </main>
+</template>
 
-    async function run(preventCancel) {
-      const current = ++revision;
-      const text = await readHead(preventCancel);
-      if (current === revision) {
-        result.value = text;
-      }
-    }
+<script setup>
+import { ref } from 'vue';
+import { readHead } from './reader.js';
 
-    return () =>
-      h('main', [
-        h(
-          'button',
-          { id: 'normal', onClick: () => run(false) },
-          zh ? '默认' : 'Default',
-        ),
-        h(
-          'button',
-          { id: 'keep', onClick: () => run(true) },
-          zh ? '保留' : 'Preserve',
-        ),
-        h('output', { id: 'result', 'aria-live': 'polite' }, result.value),
-      ]);
-  },
-}).mount('#app');
+const zh = document.documentElement.lang === 'zh';
+const result = ref('');
+let revision = 0;
+
+async function run(preventCancel) {
+  const current = ++revision;
+  const text = await readHead(preventCancel);
+  if (current === revision) {
+    result.value = text;
+  }
+}
+</script>
+
+@@ file main.js javascript
+import { createApp } from 'vue';
+import App from './App.vue';
+
+createApp(App).mount('#app');

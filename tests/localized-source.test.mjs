@@ -6,6 +6,8 @@ test('a translation pair becomes one comment in either locale with identical cod
   for (const [language, start, end] of [
     ['rust', '//', ''],
     ['javascript', '//', ''],
+    ['typescript', '//', ''],
+    ['tsx', '//', ''],
     ['css', '/*', ' */'],
     ['html', '<!--', ' -->'],
   ]) {
@@ -19,6 +21,93 @@ test('a translation pair becomes one comment in either locale with identical cod
     assert.equal(localizedSource(file, 'zh').content, line('保留 None。') + '\n');
     assert.equal(localizedSource(file, 'en').content, line('Keep None.') + '\n');
     assert.equal(file.content, before);
+  }
+});
+
+test('Vue comments follow each block grammar and CSS errors retain component line numbers', () => {
+  const content = [
+    '<template>',
+    '  <!-- [zh] 标题。 -->',
+    '  <!-- [en] Title. -->',
+    '  <p>{{ title }}</p>',
+    '</template>',
+    '<script setup>',
+    '// [zh] 内容。',
+    '// [en] Content.',
+    'const title = `',
+    '// [zh] 原文',
+    '// [en] Literal',
+    '`;',
+    'const state = { title };',
+    '</script>',
+    '<style scoped>',
+    '/* [zh] 样式。 */',
+    '/* [en] Style. */',
+    'p {',
+    '  color: red;',
+    '}',
+    '</style>',
+    '',
+  ].join('\n');
+  const file = { path: 'App.vue', language: 'vue', content };
+  const lesson = (source) => '@@ file App.vue vue\n' + source;
+  validateLocalizedLesson(lesson(content));
+  const zh = localizedSource(file, 'zh').content;
+  const en = localizedSource(file, 'en').content;
+  assert.ok(zh.includes('  <!-- 标题。 -->\n  <p>'));
+  assert.ok(zh.includes('// 内容。\nconst title'));
+  assert.ok(zh.includes('/* 样式。 */\np {'));
+  assert.equal(
+    en,
+    zh.replace('标题。', 'Title.').replace('内容。', 'Content.').replace('样式。', 'Style.'),
+  );
+  assert.ok(en.includes('// [zh] 原文\n// [en] Literal'));
+  for (const marker of ['<!-- [en]', '// [en]', '/* [en]']) {
+    assert.throws(
+      () => validateLocalizedLesson(lesson(content.replace(marker, ''))),
+      /localized comments/,
+    );
+  }
+  assert.throws(
+    () => validateLocalizedLesson(lesson(content.replace('color: red;', 'color: red; display: none;'))),
+    /CSS layout: App\.vue:19 /,
+  );
+});
+
+test('typed JSX preserves expression braces, string literals and JSX text when localizing', () => {
+  const content = [
+    '// [zh] 读数。',
+    '// [en] Reading.',
+    'const n: number = 1;',
+    'const literal = "{/* [zh] 字符串 */}";',
+    'const view = (',
+    '  <div>',
+    '    {/* [zh] 单位。 */}',
+    '    {/* [en] Unit. */}',
+    '    <b>{n}</b>',
+    '    <p>// [zh] 文字</p>',
+    '  </div>',
+    ');',
+    '',
+  ].join('\n');
+  const file = { path: 'App.tsx', language: 'tsx', content };
+  const zh = localizedSource(file, 'zh').content;
+  const en = localizedSource(file, 'en').content;
+  assert.equal(en, zh.replace('读数。', 'Reading.').replace('单位。', 'Unit.'));
+  assert.ok(en.startsWith('// Reading.\nconst n'));
+  assert.ok(en.includes('    {/* Unit. */}\n    <b>'));
+  assert.ok(en.includes('"{/* [zh] 字符串 */}"'));
+  assert.ok(en.includes('<p>// [zh] 文字</p>'));
+  for (const bad of [
+    '{/* Unit. */}',
+    '{/* [en] Unit. */}<br />',
+    ' {/* [en] Unit. */}',
+    '{/* [en] Unit. *//* Extra */}',
+  ]) {
+    assert.throws(
+      () => localizedSource({ ...file, content: content.replace('{/* [en] Unit. */}', bad) }, 'en'),
+      /localized comments: App\.tsx:8 /,
+    );
   }
 });
 

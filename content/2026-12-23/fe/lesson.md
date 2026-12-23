@@ -2,7 +2,7 @@
 {
   "date": "2026-12-23",
   "track": "fe",
-  "revision": 1,
+  "revision": 2,
   "types": [
     "工程实现"
   ],
@@ -131,8 +131,9 @@
   ],
   "output": "",
   "excerpts": {
-    "program.js:1-87": "e154076f5282c57c",
-    "reader.js:1-46": "41da271689464715"
+    "App.vue:1-54": "4b8ed3f427be92fd",
+    "program.js:1-31": "52c7c5d65baa5244",
+    "reader.js:1-46": "a3ab1ed5dc9c8e66"
   }
 }
 ---
@@ -140,154 +141,72 @@
 @@ zh solution
 ### 代码
 {{code:reader.js:1-46}}
-{{code:program.js:1-87}}
+{{code:App.vue:1-54}}
+{{code:program.js:1-31}}
 
 @@ en solution
 ### Code
 {{code:reader.js:1-46}}
-{{code:program.js:1-87}}
+{{code:App.vue:1-54}}
+{{code:program.js:1-31}}
 
-@@ file index.html html
-<div id="app"></div>
+@@ file App.vue vue
+<template>
+  <main>
+    <header>
+      <small>STEREO　 /　 VOL. 08</small>
+      <h1>{{ t('海岸爵士夜', 'Coast Jazz Night') }}</h1>
+    </header>
 
-@@ file reader.js javascript
-const { h, ref, onMounted, onUnmounted } = Vue;
+    <nav :aria-label="t('场次', 'Sets')">
+      <button
+        v-for="set in sets"
+        :key="set.id"
+        :id="'go-' + set.id"
+        :aria-controls="set.id"
+        :aria-current="current === set.id ? 'location' : undefined"
+        @click="jump(set.id)"
+      >
+        {{ set.label }}
+      </button>
+    </nav>
 
-function useContents(sets) {
-  const panel = ref(null);
-  const current = ref(sets[0].id);
-  let observer;
+    <article
+      ref="panel"
+      tabindex="0"
+      :aria-label="t('曲目表', 'Program')"
+      @scroll="sync"
+    >
+      <section v-for="(set, index) in sets" :key="set.id" :id="set.id">
+        <h2>
+          <span>{{ String(index + 1).padStart(2, '0') }}</span>
+          {{ set.label }}
+        </h2>
+        <ol>
+          <li v-for="[name, time] in set.tracks" :key="name">
+            {{ name }}
+            <small>{{ time }}</small>
+          </li>
+        </ol>
+      </section>
+    </article>
 
-  function sync() {
-    const box = panel.value;
-    const sections = [...box.querySelectorAll('section')];
-    const limit = box.scrollHeight - box.clientHeight;
-    // [zh] 返场只有一首，标题到不了顶。留出一像素舍入误差，整页放得下时仍从第一段读起。
-    // [en] A one-song encore cannot reach the top. Allow one pixel for rounding and keep the first set when everything fits.
-    if (limit > 0 && box.scrollTop >= limit - 1) {
-      current.value = sections.at(-1).id;
-      return;
-    }
-    // [zh] 只看越过阅读区上沿的标题。下一段刚露头时，读者还在看上一段。
-    // [en] Track headings past the panel's top edge. A glimpse of the next set does not make it current.
-    const edge = box.getBoundingClientRect().top + box.clientTop;
-    const active = sections.findLast(
-      (section) => section.getBoundingClientRect().top <= edge + 1,
-    );
-    current.value = active?.id ?? sets[0].id;
-  }
+    <footer>{{ hint }}</footer>
+  </main>
+</template>
 
-  function jump(id) {
-    const box = panel.value;
-    const target = box.querySelector('#' + id);
-    // [zh] 只滚动曲目表，浏览器会把目标位置限制在可滚范围内。点击和手动滚动共用同一判断。
-    // [en] Scroll only the program. The browser clamps the offset, and both clicks and manual scrolling use the same rule.
-    box.scrollTop = target.offsetTop;
-    sync();
-  }
+<script setup>
+import { sets, t } from './program.js';
+import { useContents } from './reader.js';
 
-  onMounted(() => {
-    observer = new ResizeObserver(sync);
-    observer.observe(panel.value);
-    for (const section of panel.value.querySelectorAll('section')) {
-      observer.observe(section);
-    }
-    sync();
-  });
-  onUnmounted(() => observer.disconnect());
-  return { panel, current, sync, jump };
-}
+const { panel, current, sync, jump } = useContents(sets);
+const hint = t(
+  '在曲目表内滚动，或选择上方场次',
+  'Scroll the program or choose a set above',
+);
+</script>
 
-@@ file program.js javascript
-const t = (zh, en) => (document.documentElement.lang === 'zh' ? zh : en);
-const sets = [
-  {
-    id: 'first',
-    label: t('上半场', 'Set one'),
-    tracks: [
-      [t('夜航', 'Night Passage'), '04:32'],
-      [t('玻璃站台', 'Glass Platform'), '06:08'],
-      [t('蓝调信号', 'Blue Signal'), '05:26'],
-      [t('慢车', 'Local Train'), '07:15'],
-      [t('山口', 'The Pass'), '03:54'],
-    ],
-  },
-  {
-    id: 'second',
-    label: t('下半场', 'Set two'),
-    tracks: [
-      [t('潮声', 'Undertow'), '05:17'],
-      [t('南风', 'South Wind'), '04:22'],
-      [t('朱红月亮', 'Vermilion Moon'), '06:43'],
-      [t('雨线', 'Rain Lines'), '04:19'],
-      [t('最后一班渡轮', 'Last Ferry'), '08:01'],
-    ],
-  },
-  {
-    id: 'encore',
-    label: t('返场', 'Encore'),
-    tracks: [[t('天光', 'First Light'), '03:12']],
-  },
-];
-
-function renderSet({ id, label, tracks }, index) {
-  return h('section', { id, key: id }, [
-    h('h2', [h('span', '0' + (index + 1)), label]),
-    h(
-      'ol',
-      tracks.map(([name, time]) =>
-        h('li', { key: name }, [name, h('small', time)]),
-      ),
-    ),
-  ]);
-}
-
-Vue.createApp({
-  setup() {
-    const { panel, current, sync, jump } = useContents(sets);
-    const title = t('海岸爵士夜', 'Coast Jazz Night');
-    return () =>
-      h('main', [
-        h('header', [h('small', 'STEREO　 /　 VOL. 08'), h('h1', title)]),
-        h(
-          'nav',
-          { 'aria-label': t('场次', 'Sets') },
-          sets.map(({ id, label }) =>
-            h(
-              'button',
-              {
-                key: id,
-                id: 'go-' + id,
-                'aria-controls': id,
-                'aria-current': current.value === id ? 'location' : undefined,
-                onClick: () => jump(id),
-              },
-              label,
-            ),
-          ),
-        ),
-        h(
-          'article',
-          {
-            ref: panel,
-            tabindex: 0,
-            'aria-label': t('曲目表', 'Program'),
-            onScroll: sync,
-          },
-          sets.map(renderSet),
-        ),
-        h(
-          'footer',
-          t(
-            '在曲目表内滚动，或选择上方场次',
-            'Scroll the program or choose a set above',
-          ),
-        ),
-      ]);
-  },
-}).mount('#app');
-
-@@ file program.css css
+<style>
 body {
   margin: 0;
   color: #19203c;
@@ -429,3 +348,94 @@ footer {
     right: -65px;
   }
 }
+</style>
+
+@@ file reader.js javascript
+import { ref, onMounted, onUnmounted } from 'vue';
+
+export function useContents(sets) {
+  const panel = ref(null);
+  const current = ref(sets[0].id);
+  let observer;
+
+  function sync() {
+    const box = panel.value;
+    const sections = [...box.querySelectorAll('section')];
+    const limit = box.scrollHeight - box.clientHeight;
+    // [zh] 返场只有一首，标题到不了顶。留出一像素舍入误差，整页放得下时仍从第一段读起。
+    // [en] A one-song encore cannot reach the top. Allow one pixel for rounding and keep the first set when everything fits.
+    if (limit > 0 && box.scrollTop >= limit - 1) {
+      current.value = sections.at(-1).id;
+      return;
+    }
+    // [zh] 只看越过阅读区上沿的标题。下一段刚露头时，读者还在看上一段。
+    // [en] Track headings past the panel's top edge. A glimpse of the next set does not make it current.
+    const edge = box.getBoundingClientRect().top + box.clientTop;
+    const active = sections.findLast(
+      (section) => section.getBoundingClientRect().top <= edge + 1,
+    );
+    current.value = active?.id ?? sets[0].id;
+  }
+
+  function jump(id) {
+    const box = panel.value;
+    const target = box.querySelector('#' + id);
+    // [zh] 只滚动曲目表，浏览器会把目标位置限制在可滚范围内。点击和手动滚动共用同一判断。
+    // [en] Scroll only the program. The browser clamps the offset, and both clicks and manual scrolling use the same rule.
+    box.scrollTop = target.offsetTop;
+    sync();
+  }
+
+  onMounted(() => {
+    observer = new ResizeObserver(sync);
+    observer.observe(panel.value);
+    for (const section of panel.value.querySelectorAll('section')) {
+      observer.observe(section);
+    }
+    sync();
+  });
+  onUnmounted(() => observer.disconnect());
+  return { panel, current, sync, jump };
+}
+
+@@ file program.js javascript
+export const t = (zh, en) => (document.documentElement.lang === 'zh' ? zh : en);
+
+export const sets = [
+  {
+    id: 'first',
+    label: t('上半场', 'Set one'),
+    tracks: [
+      [t('夜航', 'Night Passage'), '04:32'],
+      [t('玻璃站台', 'Glass Platform'), '06:08'],
+      [t('蓝调信号', 'Blue Signal'), '05:26'],
+      [t('慢车', 'Local Train'), '07:15'],
+      [t('山口', 'The Pass'), '03:54'],
+    ],
+  },
+  {
+    id: 'second',
+    label: t('下半场', 'Set two'),
+    tracks: [
+      [t('潮声', 'Undertow'), '05:17'],
+      [t('南风', 'South Wind'), '04:22'],
+      [t('朱红月亮', 'Vermilion Moon'), '06:43'],
+      [t('雨线', 'Rain Lines'), '04:19'],
+      [t('最后一班渡轮', 'Last Ferry'), '08:01'],
+    ],
+  },
+  {
+    id: 'encore',
+    label: t('返场', 'Encore'),
+    tracks: [[t('天光', 'First Light'), '03:12']],
+  },
+];
+
+@@ file main.js javascript
+import { createApp } from 'vue';
+import App from './App.vue';
+
+createApp(App).mount('#app');
+
+@@ file index.html html
+<div id="app"></div>

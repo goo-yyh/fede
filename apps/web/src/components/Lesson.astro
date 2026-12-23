@@ -3,6 +3,7 @@ import Icon from './Icon.astro';
 import PanelBar from './PanelBar.astro';
 import { type Lang, type Entry, trackName } from '../lib/content';
 import { localizedSource } from '../../../../packages/localized-source.mjs';
+import { compileComponents } from '../../../../packages/components-node.mjs';
 import { questionParts } from '../../../../packages/question.mjs';
 import { highlight } from '../lib/render';
 import '../styles/reader.css';
@@ -17,14 +18,16 @@ const zh = l === 'zh',
   copy = e[l],
   prefix = e.track + '-';
 const [description, ...outcomes] = questionParts(copy.summary, l, { legacy: true });
-const source = e.files.map((file, i) => {
+const files: Entry['files'] = e.files.map((file) => localizedSource(file, l));
+const compiled = e.mode === 'browser' ? await compileComponents(files, e.runtime) : undefined;
+const source = files.map((file, i) => {
   const cut = file.path.lastIndexOf('/');
   return {
     ...file,
     i,
     name: file.path.slice(cut + 1),
     dir: cut < 0 ? '' : file.path.slice(0, cut),
-    lines: highlight(localizedSource(file, l)),
+    lines: highlight(file),
   };
 });
 // Prioritize the main solution in the tree without reordering executable files.
@@ -150,6 +153,7 @@ const groupLabel = zh ? '项目文件' : 'Files';
       l,
       initial: questionPath,
       runtime: e.runtime ?? 'dom',
+      compiled,
       media: e.tags.includes('MediaSource'),
       temporal: e.tags.includes('Temporal'),
     }).replaceAll('<', '\\u003c')}

@@ -2,7 +2,7 @@
 {
   "date": "2026-12-17",
   "track": "fe",
-  "revision": 8,
+  "revision": 9,
   "types": [
     "最新技术",
     "底层原理"
@@ -86,18 +86,18 @@
   "output": "",
   "excerpts": {
     "demo.css:23-38": "403c005e47d31c74",
-    "demo.js:3-27": "9068f73170e9f567"
+    "main.tsx:4-31": "e1160f677a16b1de"
   }
 }
 ---
 @@ zh solution
 ### 代码
-{{code:demo.js:3-27}}
+{{code:main.tsx:4-31}}
 {{code:demo.css:23-38}}
 
 @@ en solution
 ### Code
-{{code:demo.js:3-27}}
+{{code:main.tsx:4-31}}
 {{code:demo.css:23-38}}
 
 @@ file index.html html
@@ -143,10 +143,11 @@ output {
   transform: scaleX(1.5);
 }
 
-@@ file demo.js javascript
-const h = React.createElement;
+@@ file main.tsx tsx
+import React from 'react';
+import { createRoot } from 'react-dom/client';
 
-function measure(meter) {
+function measure(meter: HTMLDivElement) {
   // [zh] 在这里，Typed OM 保留百分比，布局宽度已解析为像素。
   // [en] Typed OM preserves the percentage. Layout resolves it to pixels.
   const width = meter.computedStyleMap().get('width');
@@ -159,12 +160,15 @@ function measure(meter) {
 }
 
 function WidthMeter() {
-  const meter = React.useRef(null);
+  const meter = React.useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = React.useState(false);
   const [result, setResult] = React.useState('');
 
   React.useEffect(() => {
     const element = meter.current;
+    if (!element) {
+      return;
+    }
     // [zh] 等布局完成再读尺寸，避免预览刚挂载时读到零宽度。
     // [en] Wait for layout to avoid reading a zero width as the preview mounts.
     const observer = new ResizeObserver(() => setResult(measure(element)));
@@ -172,23 +176,21 @@ function WidthMeter() {
     return () => observer.disconnect();
   }, []);
 
-  return h(
-    'main',
-    null,
-    h(
-      'div',
-      { id: 'track', className: narrow ? 'narrow' : '' },
-      h('div', { id: 'meter', ref: meter }),
-    ),
-    h('output', { id: 'result', 'aria-live': 'polite' }, result),
-    h(
-      'button',
-      { id: 'resize', onClick: () => setNarrow((value) => !value) },
-      document.documentElement.lang === 'zh'
-        ? '切换父容器宽度'
-        : 'Resize parent',
-    ),
+  return (
+    <main>
+      <div id="track" className={narrow ? 'narrow' : ''}>
+        <div id="meter" ref={meter} />
+      </div>
+      <output id="result" aria-live="polite">
+        {result}
+      </output>
+      <button id="resize" onClick={() => setNarrow((value) => !value)}>
+        {document.documentElement.lang === 'zh'
+          ? '切换父容器宽度'
+          : 'Resize parent'}
+      </button>
+    </main>
   );
 }
 
-ReactDOM.createRoot(document.getElementById('app')).render(h(WidthMeter));
+createRoot(document.getElementById('app')!).render(<WidthMeter />);

@@ -5,15 +5,17 @@
  * @param {string} [session]
  * @param {string} [libraries]
  * @param {'zh'|'en'} [lang] Default for examples without an explicit document language.
+ * @param {{js:string,css:string}} [compiled] Precompiled component modules, never run in the reader.
  */
-export function buildPreview(files, session = '', libraries = '', lang = 'en') {
+export function buildPreview(files, session = '', libraries = '', lang = 'en', compiled) {
   const html = files.find((file) => file.path === 'index.html')?.content;
   if (!html || !/^[a-z0-9-]*$/i.test(session)) throw new Error('Invalid preview');
   const by = (language) => files.filter((f) => f.language === language).map((f) => f.content);
   const css = by('css')
+    .concat(compiled?.css || [])
     .join('\n')
     .replace(/<\/style/gi, '<\\/style');
-  const js = [libraries, ...by('javascript')]
+  const js = [libraries, ...(compiled ? [compiled.js] : by('javascript'))]
     .filter(Boolean)
     .map((src) => '<script>' + src.replace(/<\/script/gi, '<\\/script') + '</script>')
     .join('\n');

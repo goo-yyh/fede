@@ -7,6 +7,9 @@ import { parse, stringify } from 'smol-toml';
 const parsers = new Map([
   ['html', 'html'],
   ['javascript', 'babel'],
+  ['typescript', 'typescript'],
+  ['tsx', 'typescript'],
+  ['vue', 'vue'],
   ['css', 'css'],
 ]);
 
@@ -50,6 +53,7 @@ export async function formatSource({ path, language, content }) {
     if (!parser) throw Error('missing formatter');
     return await format(content, {
       parser,
+      filepath: path,
       printWidth: 80,
       singleQuote: true,
       tabWidth: 2,

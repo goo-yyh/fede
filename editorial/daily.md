@@ -8,14 +8,14 @@
 
 每题的 `title` 简短具体。中英文 `summary` 都只分「描述 / Description」和「预期效果 / Expected outcome」，用 `\n\n` 分隔。新题的描述先讲清问题和目标，再用单个 `\n` 另起一段举例，合计通常 2–4 句。预期效果沿用同一个例子，按发生顺序写通常 3 条、至少 2 条，用单个 `\n` 分隔。两种语言逐条对应。页面自动添加小标题和序号。
 
-- 前端按[前端选题与预览验收](../.agents/skills/fede-daily/references/frontend.md)选稿、设计和走查。参考[群聊重连](../content/2026-12-17/fe/lesson.md)，消息条数完全正确时，读者仍可能丢失阅读位置。找出类似的体验反例，保留真正的输入和渲染过程。自动生成仅对前端加载这份细则，手工导入与修订同样遵守。自 2026-12-21 起，含 JS 的前端题用 React 或 Vue 组件实现。封存和导出时检查 `runtime` 与挂载入口，审稿时检查组件是否真正管理交互、状态和渲染。纯 HTML/CSS 无需框架，此前的历史题保留原稿。
+- 前端按[前端选题与预览验收](../.agents/skills/fede-daily/references/frontend.md)选稿、设计和走查。参考[群聊重连](../content/2026-12-17/fe/lesson.md)，消息条数完全正确时，读者仍可能丢失阅读位置。找出类似的体验反例，保留真正的输入和渲染过程。自动生成仅对前端加载这份细则，手工导入与修订同样遵守。含脚本的新题和修订稿用标签表达界面。React 用 `.tsx` 和 JSX，Vue 用 `.vue` 的 `<template>` 与 `<script setup>`。按[文件契约](../.agents/skills/fede-daily/references/contract.md#前端组件与预览)挂载。自 2026-12-24 起封存和导出强制检查组件格式。审核时检查组件是否真正管理交互、状态和渲染。纯 HTML/CSS 无需框架，未修订的历史题保留原稿。
 - 按[同名备份](../content/2026-12-17/be/lesson.md)的方式核对后端。只看题干能解释数据从哪里来、出错影响谁、每次操作留下什么。用示例里的输入对照 Rust 主程序和测试，核实输出与未覆盖的边界。
 
 目录首项「题目.md / Question.md」由页面自动生成，与源码共用阅读区。不要在答案中添加题目文件。首个行段标记指向目录里优先展示的核心实现。来源只留在元数据中供核对，页面不放解题长文或资料清单。
 
 关键取舍只写在对应实现旁。每处自然语言注释独占相邻两行，缩进相同，先 `[zh]` 中文再 `[en]` 英文。写法见 [文件契约](../.agents/skills/fede-daily/references/contract.md)。中文页面只显示和复制中文注释，英文页面只显示和复制英文注释。标记本身不显示。
 
-每日新题和修订稿都按语言排版。HTML、CSS、JavaScript 用项目的 Prettier，缩进两空格，目标行宽 80。检查 HTML 文本空格，CSS 每条声明和右花括号独占一行，规则间空一行。JavaScript 用单引号和分号，按逻辑分组，分支分行写。Rust 1.96.0 使用 rustfmt 默认格式（edition 2024）。`Cargo.toml` 遵循 TOML 规范，`Cargo.lock` 保留 Cargo 生成的内容。
+每日新题和修订稿都按语言排版。HTML、CSS、JavaScript、TypeScript、TSX 和 Vue 单文件组件用项目的 Prettier，缩进两空格，目标行宽 80。检查 HTML 文本空格，CSS 每条声明和右花括号独占一行，规则间空一行。JavaScript 用单引号和分号，按逻辑分组，分支分行写。Rust 1.96.0 使用 rustfmt 默认格式（edition 2024）。`Cargo.toml` 遵循 TOML 规范，`Cargo.lock` 保留 Cargo 生成的内容。
 
 ## 开始前
 
