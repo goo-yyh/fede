@@ -2,7 +2,7 @@
 {
   "date": "2026-12-29",
   "track": "fe",
-  "revision": 1,
+  "revision": 2,
   "types": [
     "工程实现"
   ],
@@ -130,28 +130,142 @@
   ],
   "output": "",
   "excerpts": {
-    "App.vue:1-200": "3298f3f34b717a9a",
+    "App.vue:1-139": "de5278ae548b4860",
     "main.js:1-4": "cd47dd91c9353ba3",
-    "studio.css:1-158": "2cffb49fb6bb7ea9"
+    "studio.css:1-158": "2cffb49fb6bb7ea9",
+    "useLayers.js:1-109": "57e86e5103434e2f"
   }
 }
 ---
 
 @@ zh solution
 ### 代码
-{{code:App.vue:1-200}}
+{{code:useLayers.js:1-109}}
+{{code:App.vue:1-139}}
 {{code:studio.css:1-158}}
 {{code:main.js:1-4}}
 
 @@ en solution
 ### Code
-{{code:App.vue:1-200}}
+{{code:useLayers.js:1-109}}
+{{code:App.vue:1-139}}
 {{code:studio.css:1-158}}
 {{code:main.js:1-4}}
 
+@@ file useLayers.js javascript
+import { computed, nextTick, ref } from 'vue';
+
+export function useLayers() {
+  const order = ref(['sun', 'cloud', 'ridge']);
+  const history = ref([]);
+  const list = ref(null);
+  const drag = ref(null);
+
+  function moved(from, to) {
+    const copy = [...order.value];
+    const [id] = copy.splice(from, 1);
+    copy.splice(to, 0, id);
+    return copy;
+  }
+
+  // [zh] 只预览画面，保留列表的落点。
+  // [en] Keep drop targets still during preview.
+  const preview = computed(() => {
+    const d = drag.value;
+    if (!d) {
+      return order.value;
+    }
+    return moved(d.from, d.to);
+  });
+  // [zh] 首行在最前，SVG 要最后画它。
+  // [en] Paint the front row last in SVG.
+  const paint = computed(() => {
+    const layers = [...preview.value];
+    return layers.reverse();
+  });
+
+  function begin(e, from) {
+    if (drag.value || !e.isPrimary || e.button !== 0) {
+      return;
+    }
+    const grip = e.currentTarget;
+    grip.focus({ preventScroll: true });
+    // [zh] 离开手柄后仍接收移动和松手事件。
+    // [en] Keep tracking outside the grip.
+    grip.setPointerCapture(e.pointerId);
+    const pointer = e.pointerId;
+    drag.value = { pointer, from, to: from };
+  }
+
+  function track(e) {
+    const d = drag.value;
+    if (!d || d.pointer !== e.pointerId) {
+      return;
+    }
+    // [zh] 数指针上方的行中点，跳过原行。
+    // [en] Count midpoints above, skip the source.
+    const rows = [...list.value.children];
+    d.to = rows.filter((row, i) => {
+      const box = row.getBoundingClientRect();
+      const mid = box.top + box.height / 2;
+      return i !== d.from && e.clientY > mid;
+    }).length;
+  }
+
+  function commit(from, to) {
+    if (drag.value || from === to) {
+      return;
+    }
+    if (to < 0 || to >= order.value.length) {
+      return;
+    }
+    history.value.push(order.value);
+    order.value = moved(from, to);
+    nextTick(() =>
+      list.value.children[to]
+        .querySelector('.grip')
+        .focus({ preventScroll: true }),
+    );
+  }
+
+  function finish(e, save) {
+    const d = drag.value;
+    if (!d || d.pointer !== e.pointerId) {
+      return;
+    }
+    track(e);
+    // [zh] 先结束手势，失去捕获时就不会重复提交。
+    // [en] End once, before capture is lost.
+    drag.value = null;
+    if (save) {
+      commit(d.from, d.to);
+    }
+  }
+
+  function undo() {
+    if (!drag.value && history.value.length) {
+      order.value = history.value.pop();
+    }
+  }
+
+  return {
+    order,
+    history,
+    list,
+    drag,
+    preview,
+    paint,
+    begin,
+    track,
+    commit,
+    finish,
+    undo,
+  };
+}
+
 @@ file App.vue vue
 <script setup>
-import { computed, nextTick, ref } from 'vue';
+import { useLayers } from './useLayers.js';
 
 const t = (zh, en) => (document.documentElement.lang === 'zh' ? zh : en);
 const labels = {
@@ -159,81 +273,20 @@ const labels = {
   cloud: t('云带', 'Cloud'),
   ridge: t('山脊', 'Ridge'),
 };
-const order = ref(['sun', 'cloud', 'ridge']);
-const history = ref([]);
-const list = ref(null);
-const drag = ref(null);
 
-function moved(from, to) {
-  const copy = [...order.value];
-  const [id] = copy.splice(from, 1);
-  copy.splice(to, 0, id);
-  return copy;
-}
-
-// [zh] 拖动中只试排画面，列表原地不动，指针下的行就不会来回换位。
-// [en] Preview the move on the canvas alone. Keep the hit rows still under the pointer.
-const preview = computed(() =>
-  drag.value ? moved(drag.value.from, drag.value.to) : [...order.value],
-);
-// [zh] 列表第一行在最前面，SVG 却是最后画的图层盖住前面。
-// [en] The first row is in front, but SVG paints the front layer last.
-const paint = computed(() => [...preview.value].reverse());
-
-function begin(e, from) {
-  if (drag.value || e.button !== 0 || !e.isPrimary) {
-    return;
-  }
-  e.currentTarget.focus({ preventScroll: true });
-  e.currentTarget.setPointerCapture(e.pointerId);
-  drag.value = { pointer: e.pointerId, from, to: from };
-}
-
-function track(e) {
-  const d = drag.value;
-  if (!d || d.pointer !== e.pointerId) {
-    return;
-  }
-  // [zh] 捕获后事件仍发给手柄。用指针纵坐标和各行中点算出移除原行后的插入位置。
-  // [en] Capture keeps events on the handle. Count row midpoints above the pointer, excluding the source.
-  d.to = [...list.value.children].filter((row, i) => {
-    const box = row.getBoundingClientRect();
-    return i !== d.from && e.clientY > box.top + box.height / 2;
-  }).length;
-}
-
-function commit(from, to) {
-  if (drag.value || from === to || to < 0 || to >= order.value.length) {
-    return;
-  }
-  history.value.push(order.value);
-  order.value = moved(from, to);
-  nextTick(() =>
-    list.value.children[to]
-      .querySelector('.grip')
-      .focus({ preventScroll: true }),
-  );
-}
-
-function finish(e, save) {
-  const d = drag.value;
-  if (!d || d.pointer !== e.pointerId) {
-    return;
-  }
-  track(e);
-  // [zh] 先结束手势，再改列表。随后到来的捕获丢失事件不能重复提交。
-  // [en] End the gesture before reordering. A later loss of capture cannot commit twice.
-  drag.value = null;
-  if (save) {
-    commit(d.from, d.to);
-  }
-}
-
-function undo() {
-  if (!drag.value && history.value.length) {
-    order.value = history.value.pop();
-  }
-}
+const {
+  order,
+  history,
+  list,
+  drag,
+  preview,
+  paint,
+  begin,
+  track,
+  commit,
+  finish,
+  undo,
+} = useLayers();
 </script>
 
 <template>
