@@ -2,7 +2,7 @@
 {
   "date": "2026-12-30",
   "track": "be",
-  "revision": 1,
+  "revision": 2,
   "types": [
     "工程实现"
   ],
@@ -48,7 +48,7 @@
   "checks": [],
   "output": "Err(Unclosed(3))\nX -> \"Depot\"\nOk(2)\nA -> \"Gate, 2\\nRing \\\"B\\\"\"\nB -> \"Desk\"",
   "excerpts": {
-    "src/lib.rs:1-105": "791c1d33fa081451",
+    "src/lib.rs:1-108": "28426961cf2b8d16",
     "src/main.rs:1-12": "37fd59cf058adc2d",
     "tests/dispatch.rs:1-38": "018f12d6eafb71d3"
   }
@@ -57,18 +57,19 @@
 
 @@ zh solution
 ### 代码
-{{code:src/lib.rs:1-105}}
+{{code:src/lib.rs:1-108}}
 {{code:src/main.rs:1-12}}
 {{code:tests/dispatch.rs:1-38}}
 
 @@ en solution
 ### Code
-{{code:src/lib.rs:1-105}}
+{{code:src/lib.rs:1-108}}
 {{code:src/main.rs:1-12}}
 {{code:tests/dispatch.rs:1-38}}
 
 @@ file src/lib.rs rust
 use State::*;
+use std::mem::take;
 
 enum State {
     Start,
@@ -120,20 +121,20 @@ fn parse(text: &str) -> Result<Manifest, Error> {
                     line += 1;
                 }
             }
-            // [zh] 引号后再遇到引号才写入一个字面引号，仍在同一字段内。
-            // [en] A second quote emits one literal quote and resumes the same field.
+            // [zh] 双写的引号在字段里只保留一个。
+            // [en] Two quotes give one literal quote.
             (AfterQuote, Some('"')) => {
                 field.push('"');
                 state = Quoted;
             }
             (Start, Some('"')) => state = Quoted,
             (_, Some(',') | Some('\n') | None) => {
-                fields.push(std::mem::take(&mut field));
+                fields.push(take(&mut field));
                 state = Start;
                 if next == Some(',') {
                     continue;
                 }
-                let row: [String; 2] = std::mem::take(&mut fields)
+                let row: [String; 2] = take(&mut fields)
                     .try_into()
                     .map_err(|_| Error::Columns(first))?;
                 if row[0].is_empty() {
@@ -148,7 +149,9 @@ fn parse(text: &str) -> Result<Manifest, Error> {
                 line += 1;
                 first = line;
             }
-            (AfterQuote, _) | (Bare, Some('"')) => return Err(Error::BadQuote(line)),
+            (AfterQuote, _) | (Bare, Some('"')) => {
+                return Err(Error::BadQuote(line));
+            }
             (_, Some(c)) => {
                 field.push(c);
                 state = Bare;

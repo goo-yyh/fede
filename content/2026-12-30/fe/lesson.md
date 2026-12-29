@@ -2,7 +2,7 @@
 {
   "date": "2026-12-30",
   "track": "fe",
-  "revision": 1,
+  "revision": 2,
   "types": [
     "工程实现"
   ],
@@ -116,47 +116,34 @@
   "excerpts": {
     "main.tsx:1-109": "ebb740d47bbb6357",
     "pickup.css:1-150": "5038d1746fcf0501",
-    "usePicker.ts:1-104": "da1ea805f79e10d1"
+    "shops.ts:1-11": "b44d7043ba7d955e",
+    "usePicker.ts:1-76": "7ac507042475e69e",
+    "useReveal.ts:1-31": "7abfb049364861b2"
   }
 }
 ---
 
 @@ zh solution
 ### 代码
-{{code:usePicker.ts:1-104}}
+{{code:useReveal.ts:1-31}}
+{{code:usePicker.ts:1-76}}
+{{code:shops.ts:1-11}}
 {{code:main.tsx:1-109}}
 {{code:pickup.css:1-150}}
 
 @@ en solution
 ### Code
-{{code:usePicker.ts:1-104}}
+{{code:useReveal.ts:1-31}}
+{{code:usePicker.ts:1-76}}
+{{code:shops.ts:1-11}}
 {{code:main.tsx:1-109}}
 {{code:pickup.css:1-150}}
 
-@@ file usePicker.ts typescript
-import { useLayoutEffect, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+@@ file useReveal.ts typescript
+import { useLayoutEffect, useRef } from 'react';
 
-const shops = [
-  { id: 'moss', name: 'Moss', metres: 120 },
-  { id: 'atlas', name: 'Café Atlas', metres: 230 },
-  { id: 'iris', name: 'Café Iris', metres: 310 },
-  { id: 'lune', name: 'Café Lune', metres: 460 },
-  { id: 'sol', name: 'Café Sol', metres: 510 },
-];
-
-function fold(text: string) {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-}
-
-export function usePicker() {
-  const [ticket, setTicket] = useState(shops[0]);
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const [active, setActive] = useState('');
+export function useReveal(active: string, query: string, open: boolean) {
   const list = useRef<HTMLUListElement>(null);
-  const matches = shops.filter((shop) => fold(shop.name).includes(fold(query)));
-  const current = matches.find((shop) => shop.id === active);
 
   useLayoutEffect(() => {
     const box = list.current;
@@ -165,7 +152,7 @@ export function usePicker() {
     }
     // [zh] 焦点留在输入框，浏览器不会替我们滚动候选项。
     // [en] Focus stays in the input, so reveal the option ourselves.
-    const item = box.querySelector<HTMLElement>('[aria-selected=true]');
+    const item = box.querySelector('[aria-selected=true]');
     if (!item) {
       box.scrollTop = 0;
       return;
@@ -175,11 +162,34 @@ export function usePicker() {
     const row = item.getBoundingClientRect();
     const view = box.getBoundingClientRect();
     if (row.bottom > view.bottom) {
-      box.scrollTop += row.bottom - view.bottom;
+      const clipped = row.bottom - view.bottom;
+      box.scrollTop += clipped;
     } else if (row.top < view.top) {
       box.scrollTop += row.top - view.top;
     }
   }, [active, query, open]);
+
+  return list;
+}
+
+@@ file usePicker.ts typescript
+import { useState } from 'react';
+import { useReveal } from './useReveal.ts';
+import type { KeyboardEvent } from 'react';
+
+import { shops, fold } from './shops.ts';
+
+const first = shops[0];
+type Shop = typeof first;
+
+export function usePicker() {
+  const [ticket, setTicket] = useState(first);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState('');
+  const list = useReveal(active, query, open);
+  const matches = shops.filter((shop) => fold(shop.name).includes(fold(query)));
+  const current = matches.find((shop) => shop.id === active);
 
   function edit(value: string) {
     // [zh] 结果变了，旧高亮不能替用户确认新列表的同一行。
@@ -195,7 +205,7 @@ export function usePicker() {
     setQuery('');
   }
 
-  function choose(shop: (typeof shops)[number]) {
+  function choose(shop: Shop) {
     setTicket(shop);
     close();
   }
@@ -218,7 +228,8 @@ export function usePicker() {
       }
       const step = e.key === 'ArrowDown' ? 1 : -1;
       const start = step === 1 ? 0 : matches.length - 1;
-      const next = current ? matches.indexOf(current) + step : start;
+      const index = current ? matches.indexOf(current) : -1;
+      const next = index < 0 ? start : index + step;
       if (matches[next]) {
         setActive(matches[next].id);
       }
@@ -237,6 +248,19 @@ export function usePicker() {
     navigate,
     setOpen,
   };
+}
+
+@@ file shops.ts typescript
+export const shops = [
+  { id: 'moss', name: 'Moss', metres: 120 },
+  { id: 'atlas', name: 'Café Atlas', metres: 230 },
+  { id: 'iris', name: 'Café Iris', metres: 310 },
+  { id: 'lune', name: 'Café Lune', metres: 460 },
+  { id: 'sol', name: 'Café Sol', metres: 510 },
+];
+
+export function fold(text: string) {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
 @@ file main.tsx tsx
